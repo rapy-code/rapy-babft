@@ -1,6 +1,32 @@
--- RapyScript v7.0 | BABFT FULL | TG: @mctirs_fnaf
-local V = "7.9"
-local RS = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+-- RapyScript v7.2 | BABFT FULL | TG: @mctirs_fnaf
+local V = "7.2"
+
+-- === Загрузка Rayfield с зеркалом + fallback ===
+local RS = nil
+do
+    local urls = {
+        "https://raw.githubusercontent.com/SiriusSoftwareLtd/Rayfield/main/source.lua",
+        "https://sirius.menu/rayfield",
+    }
+    for _, url in ipairs(urls) do
+        local ok, res = pcall(function()
+            local src = game:HttpGet(url)
+            return loadstring(src)()
+        end)
+        if ok and res then RS = res; break end
+    end
+end
+if not RS then
+    pcall(function()
+        game:GetService("StarterGui"):SetCore("SendNotification", {
+            Title = "RapyScript",
+            Text = "Rayfield не загрузился (SslConnectFail). Включи VPN / WARP и перезапусти.",
+            Duration = 10,
+        })
+    end)
+    return
+end
+
 local P = game:GetService("Players")
 local R = game:GetService("RunService")
 local U = game:GetService("UserInputService")
@@ -85,7 +111,6 @@ end
 
 local function isOurs(n) return n and (n=="RapyScript" or n=="Rayfield" or n:find("Rapy")~=nil or n:find("Rayfield")~=nil) end
 
--- Улучшенный поиск магазина: по имени ScreenGui, по текстам, по наличию TextBox
 local function findShop()
     for _, c in ipairs({LP:FindFirstChild("PlayerGui"), CG}) do
         if c then
@@ -725,14 +750,14 @@ SetT:CreateButton({Name="Выгрузить скрипт (Unload)", Callback=unl
 
 -- 12. КЕЙБИНДЫ
 local KT = W:CreateTab("Кейбинды", 4483362458)
-KT:CreateKeybind({Name="Автофарм", CurrentValue="F", Callback=function(st) if st and not UNLOADED then UI.Farm:Set(not S.Farm) end end})
-KT:CreateKeybind({Name="Fly V4 GUI", CurrentValue="G", Callback=function(st) if st and not UNLOADED then pcall(function() loadstring(game:HttpGet("https://scriptblox.com/raw/Universal-Script-Fly-V4-modern-244457"))() end) end end})
-KT:CreateKeybind({Name="Server Hop", CurrentValue="H", Callback=function(st) if st and not UNLOADED then sHop() end end})
-KT:CreateKeybind({Name="ESP", CurrentValue="E", Callback=function(st) if st and not UNLOADED then S.ESP=not S.ESP end end})
-KT:CreateKeybind({Name="Gather All", CurrentValue="B", Callback=function(st) if st and not UNLOADED then UI.Gather:Set(not S.Gather) end end})
-KT:CreateKeybind({Name="Freeze All", CurrentValue="Z", Callback=function(st) if st and not UNLOADED then UI.FreezeAll:Set(not S.FreezeAll) end end})
-KT:CreateKeybind({Name="AutoChest", CurrentValue="X", Callback=function(st) if st and not UNLOADED then UI.AutoChest:Set(not S.AutoChest) end end})
-KT:CreateKeybind({Name="Unload", CurrentValue="End", Callback=function(st) if st then unload() end end})
+KT:CreateKeybind({Name="Автофарм", CurrentKeybind="F", Callback=function(st) if st and not UNLOADED then UI.Farm:Set(not S.Farm) end end})
+KT:CreateKeybind({Name="Fly V4 GUI", CurrentKeybind="G", Callback=function(st) if st and not UNLOADED then pcall(function() loadstring(game:HttpGet("https://scriptblox.com/raw/Universal-Script-Fly-V4-modern-244457"))() end) end end})
+KT:CreateKeybind({Name="Server Hop", CurrentKeybind="H", Callback=function(st) if st and not UNLOADED then sHop() end end})
+KT:CreateKeybind({Name="ESP", CurrentKeybind="E", Callback=function(st) if st and not UNLOADED then S.ESP=not S.ESP end end})
+KT:CreateKeybind({Name="Gather All", CurrentKeybind="B", Callback=function(st) if st and not UNLOADED then UI.Gather:Set(not S.Gather) end end})
+KT:CreateKeybind({Name="Freeze All", CurrentKeybind="Z", Callback=function(st) if st and not UNLOADED then UI.FreezeAll:Set(not S.FreezeAll) end end})
+KT:CreateKeybind({Name="AutoChest", CurrentKeybind="X", Callback=function(st) if st and not UNLOADED then UI.AutoChest:Set(not S.AutoChest) end end})
+KT:CreateKeybind({Name="Unload", CurrentKeybind="End", Callback=function(st) if st then unload() end end})
 
 -- 13. КРЕДИТЫ
 local CT = W:CreateTab("Кредиты", 4483362458)
@@ -932,7 +957,7 @@ task.spawn(function()
 end)
 
 -- ============================================================
--- ЗАГРУЗКА МАГАЗИНА — сразу, без задержки
+-- ЗАГРУЗКА МАГАЗИНА — сразу, с ожиданием появления
 -- ============================================================
 task.spawn(function()
     if UNLOADED then return end
@@ -969,7 +994,6 @@ task.spawn(function()
     pcall(function() stL:Set("Готово") end)
 end)
 
--- Страховка: пересоздание магазина
 task.spawn(function()
     while not UNLOADED do
         task.wait(2)
