@@ -85,17 +85,29 @@ end
 
 local function isOurs(n) return n and (n=="RapyScript" or n=="Rayfield" or n:find("Rapy")~=nil or n:find("Rayfield")~=nil) end
 
+-- Улучшенный поиск магазина: по имени ScreenGui, по текстам, по наличию TextBox
 local function findShop()
     for _, c in ipairs({LP:FindFirstChild("PlayerGui"), CG}) do
         if c then
             for _, g in ipairs(c:GetChildren()) do
                 if g:IsA("ScreenGui") and not isOurs(g.Name) then
+                    local gn = g.Name:lower()
+                    if gn:find("shop") or gn:find("store") or gn:find("pine") or gn:find("магаз") then
+                        return g
+                    end
+                    local hasShopText, hasTextBox = false, false
                     for _, d in ipairs(g:GetDescendants()) do
+                        if d:IsA("TextBox") then hasTextBox = true end
                         if d:IsA("TextLabel") or d:IsA("TextButton") then
-                            local t = tostring(d.Text)
-                            if t:find("PineTree") or t:find("Buy Pine") or t:find("Pine Tree") or t:find("Pine") then return g end
+                            local t = tostring(d.Text):lower()
+                            if t:find("pinetree") or t:find("pine tree") or t:find("buy pine")
+                               or t:find("pine") or t:find("ёлки") or t:find("елки")
+                               or t:find("shop") or t:find("магазин") or t:find("купить") then
+                                hasShopText = true
+                            end
                         end
                     end
+                    if hasShopText and hasTextBox then return g end
                 end
             end
         end
@@ -411,7 +423,7 @@ ST:CreateButton({Name="Купить ёлки", Callback=function()
         if shopGui then
             for _, d in ipairs(shopGui:GetDescendants()) do
                 if d:IsA("TextBox") then shopBox=d
-                elseif d:IsA("TextButton") then local tl=tostring(d.Text):lower(); if tl:find("buy") or tl:find("pine") then shopBtn=d end end
+                elseif d:IsA("TextButton") then local tl=tostring(d.Text):lower(); if tl:find("buy") or tl:find("pine") or tl:find("купить") or tl:find("ёлк") or tl:find("елк") then shopBtn=d end end
             end
         end
     end
@@ -687,7 +699,6 @@ SetT:CreateToggle({Name="Автозапуск (после ТП)", CurrentValue=g
 SetT:CreateToggle({Name="Auto-Rejoin (при дисконнекте)", CurrentValue=false, Callback=function(v) S.AutoRejoin=v end})
 SetT:CreateButton({Name="Rejoin сейчас", Callback=function() pcall(function() TP:Teleport(537413528, LP) end) end})
 
--- ✅ ИСПРАВЛЕНО: кнопка сама находит магазин, если тот ещё не загружен
 SetT:CreateButton({Name="Показать/Скрыть магазин", Callback=function()
     if not shopGui then
         shopGui = findShop()
@@ -696,7 +707,7 @@ SetT:CreateButton({Name="Показать/Скрыть магазин", Callback
                 if d:IsA("TextBox") then shopBox = d
                 elseif d:IsA("TextButton") then
                     local tl = tostring(d.Text):lower()
-                    if tl:find("buy") or tl:find("pine") then shopBtn = d end
+                    if tl:find("buy") or tl:find("pine") or tl:find("купить") or tl:find("ёлк") or tl:find("елк") then shopBtn = d end
                 end
             end
         end
@@ -920,23 +931,70 @@ task.spawn(function()
     end
 end)
 
--- ЗАГРУЗКА МАГАЗИНА (только Enabled=false, кнопку не трогаем)
+-- ============================================================
+-- ЗАГРУЗКА МАГАЗИНА — сразу, без задержки
+-- ============================================================
 task.spawn(function()
-    task.wait(0.5); if UNLOADED then return end
+    if UNLOADED then return end
+
     pcall(function() loadstring(game:HttpGet('https://guardscripts.com/loader/script?id=g_09dafbcd', true))() end)
-    local w=0
-    while w<20 and not shopGui and not UNLOADED do task.wait(0.5); w=w+0.5; shopGui=findShop() end
-    if not shopGui then pcall(function() stL:Set("Не загрузилось") end); return end
-    for _,d in ipairs(shopGui:GetDescendants()) do
-        if d:IsA("TextBox") then shopBox=d
-        elseif d:IsA("TextButton") then local tl=tostring(d.Text):lower(); if tl:find("buy") or tl:find("pine") then shopBtn=d end end
+
+    local startT = tick()
+    while not shopGui and not UNLOADED and (tick() - startT) < 60 do
+        shopGui = findShop()
+        if not shopGui then task.wait(0.15) end
     end
+
+    if not shopGui then
+        pcall(function() stL:Set("Не загрузилось") end)
+        return
+    end
+
+    for _, d in ipairs(shopGui:GetDescendants()) do
+        if d:IsA("TextBox") then shopBox = d
+        elseif d:IsA("TextButton") then
+            local tl = tostring(d.Text):lower()
+            if tl:find("buy") or tl:find("pine") or tl:find("купить") or tl:find("ёлк") or tl:find("елк") then
+                shopBtn = d
+            end
+        end
+    end
+
     pcall(function() shopGui.Enabled = false end)
+
     if buyDD then
-        local l=scanBuy()
-        if #l>0 then pcall(function() buyDD:Refresh(l, true) end) end
+        local l = scanBuy()
+        if #l > 0 then pcall(function() buyDD:Refresh(l, true) end) end
     end
     pcall(function() stL:Set("Готово") end)
 end)
 
-RS:Notify({Title="RapyScript", Content="Обновление "..V.." - загружен. TG: @mctirs_fnaf", Duration=5})
+-- Страховка: пересоздание магазина
+task.spawn(function()
+    while not UNLOADED do
+        task.wait(2)
+        if not shopGui or not shopGui.Parent then
+            local s = findShop()
+            if s then
+                shopGui = s
+                for _, d in ipairs(shopGui:GetDescendants()) do
+                    if d:IsA("TextBox") then shopBox = d
+                    elseif d:IsA("TextButton") then
+                        local tl = tostring(d.Text):lower()
+                        if tl:find("buy") or tl:find("pine") or tl:find("купить") or tl:find("ёлк") or tl:find("елк") then
+                            shopBtn = d
+                        end
+                    end
+                end
+                pcall(function() shopGui.Enabled = false end)
+                if buyDD then
+                    local l = scanBuy()
+                    if #l > 0 then pcall(function() buyDD:Refresh(l, true) end) end
+                end
+                pcall(function() stL:Set("Готово") end)
+            end
+        end
+    end
+end)
+
+RS:Notify({Title="RapyScript", Content="Обновление "..V.." - загруж5444ен. TG: @mctirs_fnaf", Duration=5})
