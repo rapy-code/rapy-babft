@@ -1,5 +1,5 @@
 -- ============================================================
--- RapyScript | BABFT UPDATE (исправлено)
+-- RapyScript | BABFT FULL (ALL TABS)
 -- ============================================================
 
 local RapyScript = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
 local TeleportService = game:GetService("TeleportService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LocalPlayer = Players.LocalPlayer
 
 local TREE_PRICE = 80
@@ -20,6 +21,8 @@ local S = {
     NoClip = false,
     GodMode = false,
     WaterGod = false,
+    ESP = false, ESP_Box = true, ESP_Name = true, ESP_Line = true,
+    ESP_HP = true, ESP_Dist = true,
     Fullbright = false, FOV = 70, FOVEnabled = false,
     AntiVoid = true,
     TreeQty = 1,
@@ -33,6 +36,7 @@ local S = {
     InfJump = false,
 }
 
+local espObjects = {}
 local shopGui, shopTextBox, shopBuyBtn = nil, nil, nil
 local farmThread = nil
 local farmReturnCF = nil
@@ -41,6 +45,8 @@ local flyBV, flyConn = nil, nil
 local infJumpConn = nil
 local spectateConn = nil
 local selectedPlayer = nil
+local selectedQuest = nil
+local questRunning = false
 
 pcall(function()
     if hookmetamethod and getnamecallmethod then
@@ -99,7 +105,7 @@ end
 local Window = RapyScript:CreateWindow({
     Name = "RapyScript",
     LoadingTitle = "RapyScript",
-    LoadingSubtitle = "BABFT UPDATE",
+    LoadingSubtitle = "BABFT FULL",
     ConfigurationSaving = {
         Enabled = true,
         FolderName = "RapyScript_BABFT",
@@ -548,8 +554,17 @@ PlayersTab:CreateToggle({Name = "Наблюдать (камера)", CurrentValu
     end})
 PlayersTab:CreateButton({Name = "Остановить наблюдение", Callback = function() if spectateConn then spectateConn:Disconnect(); spectateConn = nil end RapyScript:Notify({Title = "RapyScript", Content = "Наблюдение стоп", Duration = 2}) end})
 
--- ВИЗУАЛ (без ESP-цикла)
+-- ВИЗУАЛ
 local VisualTab = Window:CreateTab("Визуал", 4483362458)
+VisualTab:CreateSection("ESP")
+VisualTab:CreateToggle({Name = "ESP вкл", CurrentValue = false, Flag = "ESPEnable", Callback = function(v) S.ESP = v end})
+VisualTab:CreateToggle({Name = "Рамка", CurrentValue = true, Flag = "ESPBox", Callback = function(v) S.ESP_Box = v end})
+VisualTab:CreateToggle({Name = "Имя", CurrentValue = true, Flag = "ESPName", Callback = function(v) S.ESP_Name = v end})
+VisualTab:CreateToggle({Name = "Линия", CurrentValue = true, Flag = "ESPLine", Callback = function(v) S.ESP_Line = v end})
+VisualTab:CreateToggle({Name = "HP", CurrentValue = true, Flag = "ESPHealth", Callback = function(v) S.ESP_HP = v end})
+VisualTab:CreateToggle({Name = "Дистанция", CurrentValue = true, Flag = "ESPDistance", Callback = function(v) S.ESP_Dist = v end})
+
+VisualTab:CreateSection("Графика")
 VisualTab:CreateToggle({Name = "Fullbright", CurrentValue = false, Flag = "Fullbright",
     Callback = function(v)
         S.Fullbright = v
@@ -568,108 +583,4 @@ local function showFakeKick(reason, duration)
     local gui = Instance.new("ScreenGui")
     gui.IgnoreGuiInset = true; gui.ResetOnSpawn = false
     gui.Parent = LocalPlayer:FindFirstChild("PlayerGui")
-    local frame = Instance.new("Frame", gui)
-    frame.Size = UDim2.new(1,0,1,0); frame.BackgroundColor3 = Color3.new(0,0,0); frame.BackgroundTransparency = 0.15
-    local label = Instance.new("TextLabel", frame)
-    label.Size = UDim2.new(0.7,0,0.3,0); label.Position = UDim2.new(0.15,0,0.35,0); label.BackgroundTransparency = 1
-    label.Text = "Вы были исключены.\n" .. (reason or "Kicked by server.")
-    label.TextColor3 = Color3.new(1,1,1); label.TextScaled = true; label.Font = Enum.Font.SourceSansBold
-    task.delay(duration, function() pcall(function() gui:Destroy() end) end)
-end
-local function showFakeBan(reason, duration)
-    duration = duration or 5
-    local gui = Instance.new("ScreenGui")
-    gui.IgnoreGuiInset = true; gui.ResetOnSpawn = false
-    gui.Parent = LocalPlayer:FindFirstChild("PlayerGui")
-    local frame = Instance.new("Frame", gui)
-    frame.Size = UDim2.new(1,0,1,0); frame.BackgroundColor3 = Color3.new(0,0,0); frame.BackgroundTransparency = 0.1
-    local label = Instance.new("TextLabel", frame)
-    label.Size = UDim2.new(0.8,0,0.4,0); label.Position = UDim2.new(0.1,0,0.3,0); label.BackgroundTransparency = 1
-    label.Text = "🚫 ВЫ ЗАБАНЕНЫ 🚫\n" .. (reason or "Permanent ban. Reason: Exploiting.")
-    label.TextColor3 = Color3.fromRGB(255,40,40); label.TextScaled = true; label.Font = Enum.Font.SourceSansBold
-    task.delay(duration, function() pcall(function() gui:Destroy() end) end)
-end
-FakeTab:CreateButton({Name = "Фейк-кик (5 сек)", Callback = function() showFakeKick("Kicked by server.", 5) end})
-FakeTab:CreateButton({Name = "Фейк-бан (5 сек)", Callback = function() showFakeBan("Permanent ban. Reason: Exploiting.", 5) end})
-FakeTab:CreateInput({Name = "Текст фейк-кика", PlaceholderText = "Причина...", RemoveTextAfterFocusLost = false, Callback = function(t) if t and #t > 0 then showFakeKick(t, 5) end end})
-
--- ГОЛДА
-local GoldTab = Window:CreateTab("Голда", 4483362458)
-local function fakeSetGold(amount)
-    local data = LocalPlayer:FindFirstChild("data")
-    local goldVal = data and data:FindFirstChild("gold")
-    if goldVal and (goldVal:IsA("IntValue") or goldVal:IsA("NumberValue")) then
-        pcall(function() goldVal.Value = amount end)
-        S.Gold = amount
-        RapyScript:Notify({Title = "RapyScript", Content = "Локально: " .. amount .. " G", Duration = 3})
-        return true
-    end
-    RapyScript:Notify({Title = "RapyScript", Content = "Путь data>gold не найден", Duration = 3})
-    return false
-end
-GoldTab:CreateInput({Name = "Установить фейк-голду", PlaceholderText = "999999", RemoveTextAfterFocusLost = false, Callback = function(t) local n = tonumber(t); if n then fakeSetGold(math.floor(n)) end end})
-GoldTab:CreateButton({Name = "Фейк +100000 G", Callback = function()
-    local data = LocalPlayer:FindFirstChild("data")
-    local goldVal = data and data:FindFirstChild("gold")
-    fakeSetGold((goldVal and goldVal.Value or 0) + 100000)
-end})
-GoldTab:CreateLabel("⚠️ Только локальный визуал. Сервер не видит.")
-
--- ПОСТРОЙКИ
-local BuildTab = Window:CreateTab("Постройки", 4483362458)
-BuildTab:CreateLabel("Привязки (рычаг → дверь) сохраняются через babft-loader.")
-BuildTab:CreateButton({Name = "Загрузить babft-loader", Callback = function()
-    task.spawn(function()
-        local ok = pcall(function() loadstring(game:HttpGet("https://raw.githubusercontent.com/Kostyoo/babft-loader/main/loader.lua"))() end)
-        RapyScript:Notify({Title = "RapyScript", Content = ok and "babft-loader загружен" or "Ошибка загрузки", Duration = 3})
-    end)
-end})
-BuildTab:CreateInput({Name = "Ссылка на .Build", PlaceholderText = "https://.../build.txt", RemoveTextAfterFocusLost = false, Callback = function(url) if url and #url > 0 then _G.PENDING_BUILD_URL = url; RapyScript:Notify({Title = "RapyScript", Content = "URL сохранён", Duration = 2}) end end})
-
--- НАСТРОЙКИ
-local SetTab = Window:CreateTab("Настройки", 4483362458)
-SetTab:CreateToggle({Name = "Anti-Void", CurrentValue = true, Flag = "AntiVoid", Callback = function(v) S.AntiVoid = v end})
-SetTab:CreateButton({Name = "Показать/Скрыть магазин", Callback = function() if shopGui then shopGui.Enabled = not shopGui.Enabled end end})
-SetTab:CreateButton({Name = "Сохранить конфиг", Callback = function() pcall(function() RapyScript:SaveConfiguration() end); RapyScript:Notify({Title = "RapyScript", Content = "Сохранено", Duration = 2}) end})
-SetTab:CreateButton({Name = "Загрузить конфиг", Callback = function() pcall(function() RapyScript:LoadConfiguration() end); RapyScript:Notify({Title = "RapyScript", Content = "Загружено", Duration = 2}) end})
-
-local BABFT_PLACES = {537413528, 1930665568, 1930863474, 1930866268}
-task.spawn(function()
-    task.wait(2)
-    if table.find(BABFT_PLACES, game.PlaceId) then
-        pcall(function() RapyScript:LoadConfiguration() end)
-        RapyScript:Notify({Title = "RapyScript", Content = "Конфиг автозагружен (BABFT)", Duration = 3})
-    end
-end)
-
-RunService.RenderStepped:Connect(function()
-    if S.NoClip and LocalPlayer.Character then
-        for _, part in ipairs(LocalPlayer.Character:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide = false end end
-    end
-    if S.Speed and LocalPlayer.Character then local hum = getHumanoid(); if hum then hum.WalkSpeed = S.WalkSpeed end end
-    if S.AntiVoid and LocalPlayer.Character then local hrp = getHRP(); if hrp and hrp.Position.Y < -50 then hrp.CFrame = CFrame.new(hrp.Position.X, 50, hrp.Position.Z) end end
-    if S.FOVEnabled then workspace.CurrentCamera.FieldOfView = S.FOV end
-end)
-
-task.spawn(function()
-    task.wait(0.5)
-    pcall(function() loadstring(game:HttpGet('https://guardscripts.com/loader/script?id=g_09dafbcd', true))() end)
-    local waited = 0
-    while waited < 20 and not shopGui do task.wait(0.5); waited = waited + 0.5; shopGui = findShopGui() end
-    if not shopGui then pcall(function() statusLabel:Set("Статус: не загрузилось") end); return end
-    shopGui.Enabled = false
-    for _, d in ipairs(shopGui:GetDescendants()) do
-        if d:IsA("TextBox") then shopTextBox = d
-        elseif d:IsA("TextButton") then
-            local txt = tostring(d.Text):lower()
-            if txt:find("buy") or txt:find("pine") then shopBuyBtn = d; pcall(function() d.Visible = false; d.Transparency = 1; d.Active = false end) end
-        end
-    end
-    pcall(function() statusLabel:Set("Статус: готово") end)
-end)
-
-RapyScript:Notify({
-    Title = "RapyScript",
-    Content = "Загружено 9 вкладок (исправлена ошибка 527).",
-    Duration = 5,
-})
+    local frame = Instance.new("Frame
