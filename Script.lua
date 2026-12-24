@@ -1,10 +1,11 @@
 -- ============================================================
--- RapyScript | BABFT FULL v6.2
+-- RapyScript | BABFT FULL v6.3
 -- TG: @mctirs_fnaf
 -- ============================================================
 
-local SCRIPT_VERSION = "6.2"
+local SCRIPT_VERSION = "6.3"
 
+-- Библиотека интерфейса (внутреннее имя оставлено для загрузки)
 local RapyScript = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -140,7 +141,10 @@ local function returnBackOnce()
 end
 
 local function isOurGui(name)
-    return name == "Rayfield" or name == "RapyBuildGui" or name == "RapyFlyGui" or name:find("Rapy")
+    if not name then return false end
+    local n = tostring(name)
+    return n == "RapyScript" or n == "Rayfield" or n == "RapyBuildGui" or n == "RapyFlyGui"
+        or n:find("Rapy") ~= nil or n:find("Rayfield") ~= nil
 end
 
 local function findShopGui()
@@ -195,7 +199,9 @@ local function unloadScript()
     boatDrawings = {}
     if buildGui then pcall(function() buildGui:Destroy() end); buildGui = nil end
     for _, obj in ipairs(CoreGui:GetChildren()) do
-        if isOurGui(obj.Name) and obj.Name ~= "Rayfield" then pcall(function() obj:Destroy() end) end
+        if obj.Name ~= "Rayfield" and obj.Name ~= "RapyScript" and isOurGui(obj.Name) then
+            pcall(function() obj:Destroy() end)
+        end
     end
     if S.XRay then
         for _, d in ipairs(workspace:GetDescendants()) do
@@ -274,9 +280,38 @@ local Window = RapyScript:CreateWindow({
     Name = "RapyScript",
     LoadingTitle = "RapyScript",
     LoadingSubtitle = "BABFT FULL v" .. SCRIPT_VERSION .. " | TG: @mctirs_fnaf",
-    ConfigurationSaving = { Enabled = false },
+    ConfigurationSaving = {
+        Enabled = true,
+        FolderName = "RapyScript_BABFT",
+        FileName = "RapyScript_Config",
+    },
     KeySystem = false,
 })
+
+-- === ПЕРЕИМЕНОВАНИЕ УПОМИНАНИЙ RAYFIELD В UI ===
+task.spawn(function()
+    for _ = 1, 30 do
+        task.wait(0.5)
+        if UNLOADED then break end
+        pcall(function()
+            for _, c in ipairs({ CoreGui, LocalPlayer:FindFirstChild("PlayerGui") }) do
+                if c then
+                    for _, obj in ipairs(c:GetDescendants()) do
+                        if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
+                            local ok, t = pcall(function() return obj.Text end)
+                            if ok and type(t) == "string" and t ~= "" then
+                                if t == "Rayfield Keybind" then obj.Text = "RapyScript Keybind"
+                                elseif t == "Show Rayfield" then obj.Text = "Show RapyScript"
+                                elseif t == "Hide Rayfield" then obj.Text = "Hide RapyScript"
+                                elseif t:find("Rayfield") then obj.Text = t:gsub("Rayfield", "RapyScript") end
+                            end
+                        end
+                    end
+                end
+            end
+        end)
+    end
+end)
 
 -- === ЧИСТКА "button" ===
 task.spawn(function()
@@ -835,7 +870,7 @@ TrollTab:CreateButton({Name = "Разморозить всех", Callback = func
 end})
 
 -- ============================================================
--- ВИЗУАЛ (ПОЛНЫЙ)
+-- ВИЗУАЛ
 -- ============================================================
 local VisualTab = Window:CreateTab("Визуал", 4483362458)
 VisualTab:CreateSection("Player ESP")
@@ -949,7 +984,7 @@ end})
 GoldTab:CreateLabel("⚠️ Только локальный визуал.")
 
 -- ============================================================
--- ПОСТРОЙКИ (AutoBuild v6)
+-- ПОСТРОЙКИ
 -- ============================================================
 local BuildTab = Window:CreateTab("Постройки", 4483362458)
 BuildTab:CreateSection("AutoBuild v6 (компактный)")
@@ -987,7 +1022,7 @@ local function openCompactAutoBuild()
 
     local title = Instance.new("TextLabel", frame)
     title.Size = UDim2.new(1, -30, 0, 22); title.Position = UDim2.new(0, 6, 0, 2)
-    title.BackgroundTransparency = 1; title.Text = "AutoBuild v" .. SCRIPT_VERSION
+    title.BackgroundTransparency = 1; title.Text = "RapyScript AutoBuild v" .. SCRIPT_VERSION
     title.TextColor3 = Color3.new(1,1,1); title.Font = Enum.Font.GothamBold; title.TextSize = 11; title.TextXAlignment = Enum.TextXAlignment.Left
 
     local close = Instance.new("TextButton", frame)
@@ -1166,7 +1201,7 @@ end})
 QuestTab:CreateButton({Name = "Сдать", Callback = function() finishQuest() end})
 
 -- ============================================================
--- НАСТРОЙКИ + КОНФИГИ + UNLOAD
+-- НАСТРОЙКИ
 -- ============================================================
 local SetTab = Window:CreateTab("Настройки", 4483362458)
 SetTab:CreateToggle({Name = "Anti-Void", CurrentValue = true, Flag = "AntiVoid", Callback = function(v) S.AntiVoid = v end})
@@ -1301,7 +1336,7 @@ CreditTab:CreateDivider()
 CreditTab:CreateLabel("Спасибо за использование! <3")
 
 -- ============================================================
--- ESP (Player)
+-- ESP
 -- ============================================================
 local function getTeamColor(p) return p.Team and p.Team.TeamColor and p.Team.TeamColor.Color or Color3.new(1,1,1) end
 local function createESP(p)
@@ -1320,7 +1355,6 @@ for _, p in ipairs(Players:GetPlayers()) do createESP(p) end
 track(Players.PlayerAdded:Connect(createESP))
 track(Players.PlayerRemoving:Connect(removeESP))
 
--- === CHEST / BOAT DRAW HELPERS ===
 local function getChestDraw(part)
     local d = chestDrawings[part]
     if not d then
