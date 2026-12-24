@@ -1,5 +1,5 @@
 -- RapyScript v7.2 | BABFT FULL | TG: @mctirs_fnaf
-local V = "key"
+local V = "kill"
 
 -- === Загрузка Rayfield с зеркалом + fallback ===
 local RS = nil
@@ -43,6 +43,7 @@ local PRICE, G = 80, "G"
 local S = {
     Speed=false, WalkSpeed=16, NoClip=false, God=false, WaterGod=false,
     ESP=false, Box=true, Name=true, Line=true, HP=true, Dist=true,
+    OffscreenArrow=false, ArrowMargin=40, ClickTP=false,
     ChestESP=false, BoatESP=false, XRay=false, Chams=false, FPS=false,
     Full=false, FOV=70, FOVOn=false, TimeOn=false, TimeVal=12,
     AntiVoid=true, AntiFling=true, AutoChest=false,
@@ -638,17 +639,29 @@ local function tpName(l, ns) for _,d in ipairs(workspace:GetDescendants()) do if
 TT:CreateButton({Name="Waterfall", Callback=function() tpName("Waterfall",{"waterfall","secret","hidden"}) end})
 TT:CreateButton({Name="Crystal Cave", Callback=function() tpName("Crystal Cave",{"crystal","cave","portal"}) end})
 
--- 5. ИГРОКИ
+-- 5. ИГРОКИ (объединено с Тролль)
 local PT = W:CreateTab("Игроки", 4483362458)
 local function plist() local t={}; for _,p in ipairs(P:GetPlayers()) do if p~=LP then table.insert(t, p.Name) end end; return t end
 local pDD = PT:CreateDropdown({Name="Выбрать игрока", Options=plist(), CurrentOption={}, Callback=function(o) selP=P:FindFirstChild(type(o)=="table" and o[1] or o) end})
 trk(P.PlayerAdded:Connect(function() task.wait(0.5); pcall(function() pDD:Refresh(plist(), true) end) end))
 trk(P.PlayerRemoving:Connect(function() task.wait(0.5); pcall(function() pDD:Refresh(plist(), true) end) end))
+
 PT:CreateButton({Name="Телепорт к игроку", Callback=function()
     if not selP or not selP.Character then return end
     local h, th = HRP(), selP.Character:FindFirstChild("HumanoidRootPart")
     if h and th then h.CFrame=th.CFrame+Vector3.new(0,5,0) end
 end})
+PT:CreateButton({Name="Телепорт ко всем по очереди", Callback=function()
+    task.spawn(function()
+        for _,p in ipairs(P:GetPlayers()) do
+            if p~=LP and p.Character then
+                local h, th = HRP(), p.Character:FindFirstChild("HumanoidRootPart")
+                if h and th then h.CFrame=th.CFrame+Vector3.new(0,5,0); task.wait(0.4) end
+            end
+        end
+    end)
+end})
+
 PT:CreateToggle({Name="Наблюдать", CurrentValue=false, Callback=function(v)
     if specConn then specConn:Disconnect(); specConn=nil end
     if v and selP then
@@ -660,8 +673,7 @@ PT:CreateToggle({Name="Наблюдать", CurrentValue=false, Callback=functio
 end})
 PT:CreateButton({Name="Остановить наблюдение", Callback=function() if specConn then specConn:Disconnect(); specConn=nil end end})
 
--- 6. ТРОЛЛЬ
-local TL = W:CreateTab("Тролль", 4483362458)
+PT:CreateDivider(); PT:CreateSection("Тролль")
 local function fling(t)
     if not t or not t.Character then return false end
     local h, hm = t.Character:FindFirstChild("HumanoidRootPart"), t.Character:FindFirstChildOfClass("Humanoid")
@@ -674,12 +686,13 @@ local function freeze(t, st)
     if h then pcall(function() h.Anchored=st; h.Velocity=Vector3.zero end) end
     if hm then pcall(function() hm.WalkSpeed=st and 0 or 16; hm.PlatformStand=st end) end
 end
-TL:CreateButton({Name="Откинуть выбранного", Callback=function() if selP then fling(selP) end end})
-TL:CreateButton({Name="Откинуть всех", Callback=function() for _,p in ipairs(P:GetPlayers()) do if p~=LP then fling(p) end end end})
-UI.Gather = TL:CreateToggle({Name="Стянуть всех (Gather All)", CurrentValue=false, Callback=function(v) S.Gather=v end})
-TL:CreateToggle({Name="Заморозить выбранного", CurrentValue=false, Callback=function(v) S.FreezeTarget=v; if selP then freeze(selP, v) end end})
-UI.FreezeAll = TL:CreateToggle({Name="Заморозить всех", CurrentValue=false, Callback=function(v) S.FreezeAll=v; for _,p in ipairs(P:GetPlayers()) do if p~=LP then freeze(p, v) end end end})
-TL:CreateButton({Name="Разморозить всех", Callback=function()
+
+PT:CreateButton({Name="Откинуть выбранного", Callback=function() if selP then fling(selP) end end})
+PT:CreateButton({Name="Откинуть всех", Callback=function() for _,p in ipairs(P:GetPlayers()) do if p~=LP then fling(p) end end end})
+UI.Gather = PT:CreateToggle({Name="Стянуть всех (Gather All)", CurrentValue=false, Callback=function(v) S.Gather=v end})
+PT:CreateToggle({Name="Заморозить выбранного", CurrentValue=false, Callback=function(v) S.FreezeTarget=v; if selP then freeze(selP, v) end end})
+UI.FreezeAll = PT:CreateToggle({Name="Заморозить всех", CurrentValue=false, Callback=function(v) S.FreezeAll=v; for _,p in ipairs(P:GetPlayers()) do if p~=LP then freeze(p, v) end end end})
+PT:CreateButton({Name="Разморозить всех", Callback=function()
     for _,p in ipairs(P:GetPlayers()) do if p~=LP then freeze(p, false) end end
     S.FreezeAll=false; S.FreezeTarget=false; if UI.FreezeAll then UI.FreezeAll:Set(false) end
 end})
@@ -692,6 +705,10 @@ VT:CreateToggle({Name="Имя", CurrentValue=true, Callback=function(v) S.Name=v
 VT:CreateToggle({Name="Линия", CurrentValue=true, Callback=function(v) S.Line=v end})
 VT:CreateToggle({Name="HP", CurrentValue=true, Callback=function(v) S.HP=v end})
 VT:CreateToggle({Name="Дистанция", CurrentValue=true, Callback=function(v) S.Dist=v end})
+VT:CreateDivider(); VT:CreateSection("ESP стрелка за экраном")
+VT:CreateToggle({Name="Стрелка за экраном", CurrentValue=false, Callback=function(v) S.OffscreenArrow=v end})
+VT:CreateSlider({Name="Дистанция стрелки от края", Range={20,120}, Increment=5, CurrentValue=40, Callback=function(v) S.ArrowMargin=v end})
+VT:CreateToggle({Name="Клик по ESP = ТП", CurrentValue=false, Callback=function(v) S.ClickTP=v end})
 VT:CreateDivider()
 VT:CreateToggle({Name="Chest ESP", CurrentValue=false, Callback=function(v) S.ChestESP=v end})
 VT:CreateToggle({Name="Boat ESP", CurrentValue=false, Callback=function(v) S.BoatESP=v end})
@@ -838,11 +855,12 @@ end})
 local function tCol(p) return p.Team and p.Team.TeamColor and p.Team.TeamColor.Color or Color3.new(1,1,1) end
 local function mkESP(p)
     if p==LP then return end
-    local d={Box=Drawing.new("Square"), BO=Drawing.new("Square"), HB=Drawing.new("Square"), H=Drawing.new("Square"), Line=Drawing.new("Line"), Name=Drawing.new("Text"), Dist=Drawing.new("Text")}
+    local d={Box=Drawing.new("Square"), BO=Drawing.new("Square"), HB=Drawing.new("Square"), H=Drawing.new("Square"), Line=Drawing.new("Line"), Name=Drawing.new("Text"), Dist=Drawing.new("Text"), Arrow=Drawing.new("Triangle")}
     d.Box.Thickness=1; d.Box.Filled=false; d.BO.Thickness=3; d.BO.Filled=false; d.BO.Color=Color3.new(0,0,0)
     d.HB.Filled=true; d.HB.Color=Color3.new(0,0,0); d.H.Filled=true; d.Line.Thickness=1.5
     d.Name.Size=16; d.Name.Center=true; d.Name.Outline=true; d.Name.OutlineColor=Color3.new(0,0,0)
     d.Dist.Size=14; d.Dist.Center=true; d.Dist.Outline=true; d.Dist.OutlineColor=Color3.new(0,0,0)
+    d.Arrow.Thickness=2; d.Arrow.Filled=true
     espO[p]=d
 end
 local function rmESP(p) if espO[p] then for _,o in pairs(espO[p]) do o:Remove() end; espO[p]=nil end end
@@ -858,6 +876,24 @@ end
 -- MAIN LOOP
 trk(R.RenderStepped:Connect(function()
     if UNLOADED then return end
+
+    -- Клик по ESP = ТП
+    if S.ClickTP and U:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+        local mx, my = U:GetMouseLocation().X, U:GetMouseLocation().Y
+        for p,d in pairs(espO) do
+            if d.Box.Visible then
+                local pos, sz = d.Box.Position, d.Box.Size
+                if mx>=pos.X and mx<=pos.X+sz.X and my>=pos.Y and my<=pos.Y+sz.Y then
+                    if p.Character then
+                        local h, th = HRP(), p.Character:FindFirstChild("HumanoidRootPart")
+                        if h and th then h.CFrame=th.CFrame+Vector3.new(0,5,0) end
+                    end
+                    break
+                end
+            end
+        end
+    end
+
     if S.Speed and LP.Character then local h=HUM(); if h and not h.PlatformStand then h.WalkSpeed=S.WalkSpeed end end
     if S.BoatBoost then
         local hm=HUM(); local st=hm and hm.SeatPart; local rt=st and (st.AssemblyRootPart or st)
@@ -924,11 +960,43 @@ trk(R.RenderStepped:Connect(function()
                     if S.Name then d.Name.Text=p.DisplayName or p.Name; d.Name.Position=Vector2.new(hp.X,hp.Y-bh/2-20); d.Name.Color=cl end
                     d.Dist.Visible=S.Dist
                     if S.Dist then d.Dist.Text=string.format("%d studs", math.floor(ds)); d.Dist.Position=Vector2.new(hp.X,hp.Y+bh/2+2); d.Dist.Color=Color3.fromRGB(200,200,200) end
-                else d.Box.Visible=false; d.BO.Visible=false; d.HB.Visible=false; d.H.Visible=false; d.Line.Visible=false; d.Name.Visible=false; d.Dist.Visible=false end
-            else d.Box.Visible=false; d.BO.Visible=false; d.HB.Visible=false; d.H.Visible=false; d.Line.Visible=false; d.Name.Visible=false; d.Dist.Visible=false end
+                    d.Arrow.Visible=false
+                else
+                    d.Box.Visible=false; d.BO.Visible=false; d.HB.Visible=false; d.H.Visible=false; d.Line.Visible=false; d.Name.Visible=false; d.Dist.Visible=false
+                    if S.OffscreenArrow and hr then
+                        local cam = workspace.CurrentCamera
+                        local camPos = cam.CFrame.Position
+                        local dir = (hr.Position - camPos)
+                        local right = cam.CFrame.RightVector
+                        local up = cam.CFrame.UpVector
+                        local dotR = dir:Dot(right)
+                        local dotU = dir:Dot(up)
+                        local vpSize = cam.ViewportSize
+                        local cx, cy = vpSize.X/2, vpSize.Y/2
+                        local angle = math.atan2(dotU, dotR)
+                        local margin = S.ArrowMargin or 40
+                        local radius = math.min(vpSize.X, vpSize.Y)/2 - margin
+                        local ax = cx + math.cos(angle) * radius
+                        local ay = cy - math.sin(angle) * radius
+                        d.Arrow.Visible=true
+                        d.Arrow.Position=Vector2.new(ax, ay)
+                        d.Arrow.Color=cl
+                        d.Arrow.Size=Vector2.new(18, 18)
+                        d.Arrow.Rotation = math.deg(angle) + 90
+                    else
+                        d.Arrow.Visible=false
+                    end
+                end
+            else
+                d.Box.Visible=false; d.BO.Visible=false; d.HB.Visible=false; d.H.Visible=false; d.Line.Visible=false; d.Name.Visible=false; d.Dist.Visible=false
+                d.Arrow.Visible=false
+            end
         end
     else
-        for _,d in pairs(espO) do d.Box.Visible=false; d.BO.Visible=false; d.HB.Visible=false; d.H.Visible=false; d.Line.Visible=false; d.Name.Visible=false; d.Dist.Visible=false end
+        for _,d in pairs(espO) do
+            d.Box.Visible=false; d.BO.Visible=false; d.HB.Visible=false; d.H.Visible=false
+            d.Line.Visible=false; d.Name.Visible=false; d.Dist.Visible=false; d.Arrow.Visible=false
+        end
     end
     if S.ChestESP then
         local cm=workspace.CurrentCamera; local seen={}
@@ -1024,7 +1092,7 @@ end)
 
 -- ============================================================
 -- ЗАГРУЗКА МАГАЗИНА + PINE TREE (Guard Scripts)
--- Pine Tree: скрываем ТОЛЬКО окно, иконка остаётся и перетаскивается
+-- Pine Tree: АВТОСКРЫТИЕ окна при загрузке, иконка остаётся и таскается
 -- shopGui (игровое меню) — НЕ ТРОГАЕМ
 -- ============================================================
 task.spawn(function()
@@ -1032,7 +1100,6 @@ task.spawn(function()
 
     pcall(function() loadstring(game:HttpGet('https://guardscripts.com/loader/script?id=g_09dafbcd', true))() end)
 
-    -- Pine Tree: ищем, скрываем окно, делаем иконку перетаскиваемой
     task.spawn(function()
         for _ = 1, 60 do
             task.wait(0.5)
@@ -1041,13 +1108,12 @@ task.spawn(function()
             if g then
                 hidePineWindowOnly(g)
                 makePineDraggable(g)
-                RS:Notify({Title="RapyScript", Content="Pine Tree: окно скрыто, иконка активна", Duration=2})
+                RS:Notify({Title="RapyScript", Content="Pine Tree: окно скрыто автоматически, иконка активна", Duration=2})
                 break
             end
         end
     end)
 
-    -- shopGui (игровое меню) — НЕ трогаем, только ищем и запоминаем
     local startT = tick()
     while not shopGui and not UNLOADED and (tick() - startT) < 60 do
         shopGui = findShop()
@@ -1069,7 +1135,6 @@ task.spawn(function()
         end
     end
 
-    -- shopGui.Enabled НЕ трогаем — меню остаётся видимым
     if buyDD then
         local l = scanBuy()
         if #l > 0 then pcall(function() buyDD:Refresh(l, true) end) end
@@ -1093,7 +1158,6 @@ task.spawn(function()
                         end
                     end
                 end
-                -- shopGui.Enabled НЕ трогаем
                 if buyDD then
                     local l = scanBuy()
                     if #l > 0 then pcall(function() buyDD:Refresh(l, true) end) end
