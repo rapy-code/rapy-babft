@@ -1,6 +1,8 @@
 -- ============================================================
--- RapyScript | BABFT FULL + CANDY + FLY V4 + CONFIGS
+-- RapyScript | BABFT FULL v5.9
 -- ============================================================
+
+local SCRIPT_VERSION = "5.9"
 
 local RapyScript = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 local Players = game:GetService("Players")
@@ -11,6 +13,7 @@ local TweenService = game:GetService("TweenService")
 local TeleportService = game:GetService("TeleportService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HttpService = game:GetService("HttpService")
+local StarterGui = game:GetService("StarterGui")
 local LocalPlayer = Players.LocalPlayer
 
 local TREE_PRICE = 80
@@ -26,6 +29,9 @@ local S = {
     Fullbright = false, FOV = 70, FOVEnabled = false,
     TimeEnabled = false, TimeValue = 12,
     AntiVoid = true,
+    AntiFling = true,
+    AutoChest = false,
+    AutoBuy = false, AutoBuyItem = "",
     TreeQty = 1,
     Gold = 0,
     Farm = false,
@@ -46,12 +52,18 @@ local shopGui, shopTextBox, shopBuyBtn = nil, nil, nil
 local farmThread = nil
 local farmReturnCF = nil
 local farmWasRunning = false
-local infJumpConn = nil
 local spectateConn = nil
 local selectedPlayer = nil
 local selectedQuest = nil
 local questRunning = false
 local candyThread = nil
+local candyConnection = nil
+local CandyPool = {}
+local candyCounts = { house = 0, blue = 0, yellow = 0, purple = 0 }
+local infJumpConn = nil
+local lastGoodCF = nil
+local chestCooldowns = {}
+local buildGui = nil
 
 -- === ANTI-KICK ===
 pcall(function()
@@ -70,11 +82,8 @@ local function applyAutoRun()
     pcall(function()
         if S.AutoRun then
             local code = [[loadstring(game:HttpGet("https://raw.githubusercontent.com/rapy-code/rapy-babft/main/Script.lua"))()]]
-            if queue_on_teleport then
-                queue_on_teleport(code)
-            elseif syn and syn.queue_on_teleport then
-                syn.queue_on_teleport(code)
-            end
+            if queue_on_teleport then queue_on_teleport(code)
+            elseif syn and syn.queue_on_teleport then syn.queue_on_teleport(code) end
         end
     end)
 end
@@ -88,7 +97,6 @@ local function getHumanoid()
     local c = LocalPlayer.Character
     return c and c:FindFirstChildOfClass("Humanoid")
 end
-
 local function returnBackOnce()
     if not farmReturnCF then return end
     local target = farmReturnCF
@@ -107,15 +115,13 @@ local function findShopGui()
     for _, container in ipairs(containers) do
         if container then
             for _, guiObj in ipairs(container:GetChildren()) do
-                if guiObj:IsA("ScreenGui") and guiObj.Name ~= "Rayfield" then
-                    local found = false
+                if guiObj:IsA("ScreenGui") and guiObj.Name ~= "Rayfield" and guiObj.Name ~= "RapyBuildGui" then
                     for _, desc in ipairs(guiObj:GetDescendants()) do
                         if desc:IsA("TextLabel") or desc:IsA("TextButton") then
                             local t = tostring(desc.Text)
-                            if t:find("PineTree") or t:find("Buy Pine") then found = true break end
+                            if t:find("PineTree") or t:find("Buy Pine") then return guiObj end
                         end
                     end
-                    if found then return guiObj end
                 end
             end
         end
@@ -125,7 +131,7 @@ end
 local Window = RapyScript:CreateWindow({
     Name = "RapyScript",
     LoadingTitle = "RapyScript",
-    LoadingSubtitle = "BABFT FULL + CANDY + FLY",
+    LoadingSubtitle = "BABFT FULL v" .. SCRIPT_VERSION,
     ConfigurationSaving = { Enabled = false },
     KeySystem = false,
 })
@@ -189,22 +195,18 @@ local function readGold()
             for _, v in ipairs(ls:GetChildren()) do
                 if v:IsA("IntValue") or v:IsA("NumberValue") then
                     local nl = v.Name:lower()
-                    if nl:find("gold") or nl:find("wood") or nl:find("coin") or nl:find("money") then
-                        found = math.floor(v.Value); return
-                    end
+                    if nl:find("gold") or nl:find("wood") or nl:find("coin") or nl:find("money") then found = math.floor(v.Value); return end
                 end
             end
         end
     end)
     return found or S.Gold
 end
+local function refreshGold() local g = readGold(); if g then S.Gold = g end end
 
-local function refreshGold()
-    local g = readGold()
-    if g then S.Gold = g end
-end
-
+-- ============================================================
 -- ФАРМ
+-- ============================================================
 local FarmTab = Window:CreateTab("Фарм", 4483362458)
 local farmStatus = FarmTab:CreateLabel("Статус: выключен")
 local farmStats  = FarmTab:CreateLabel("Забегов: 0")
@@ -234,12 +236,8 @@ FarmTab:CreateToggle({
                         local hrp = char:FindFirstChild("HumanoidRootPart")
                         local humanoid = char:FindFirstChildOfClass("Humanoid")
                         if not hrp or not humanoid then task.wait(0.3) return end
-                        if humanoid.Health <= 0 then
-                            humanoid.Died:Wait(); task.wait(S.FarmWaitAfterDeath); return
-                        end
-                        for _, p in ipairs(char:GetDescendants()) do
-                            if p:IsA("BasePart") then p.CanCollide = false end
-                        end
+                        if humanoid.Health <= 0 then humanoid.Died:Wait(); task.wait(S.FarmWaitAfterDeath); return end
+                        for _, p in ipairs(char:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end
                         local stages = workspace:FindFirstChild("BoatStages")
                         local normal = stages and stages:FindFirstChild("NormalStages")
                         if not normal then return end
@@ -261,17 +259,10 @@ FarmTab:CreateToggle({
                                 end
                             end
                         end
-                        if chestTrigger and S.Farm and humanoid.Health > 0 then
-                            hrp.CFrame = chestTrigger.CFrame; task.wait(S.FarmChestDelay)
-                        end
+                        if chestTrigger and S.Farm and humanoid.Health > 0 then hrp.CFrame = chestTrigger.CFrame; task.wait(S.FarmChestDelay) end
                         if S.Farm and humanoid.Health > 0 then
                             local goldEvent = workspace:FindFirstChild("ClaimRiverResultsGold")
-                            if goldEvent then
-                                pcall(function()
-                                    if goldEvent:IsA("RemoteFunction") then goldEvent:InvokeServer()
-                                    else goldEvent:FireServer() end
-                                end)
-                            end
+                            if goldEvent then pcall(function() if goldEvent:IsA("RemoteFunction") then goldEvent:InvokeServer() else goldEvent:FireServer() end end) end
                             S.FarmRuns = S.FarmRuns + 1
                             farmStats:Set("Забегов: " .. S.FarmRuns)
                             task.wait(0.5)
@@ -297,17 +288,17 @@ FarmTab:CreateSlider({Name = "Ожидание после смерти", Range =
 FarmTab:CreateToggle({Name = "Авто-респавн", CurrentValue = true, Flag = "FarmAutoRespawnToggle", Callback = function(v) S.FarmAutoRespawn = v end})
 FarmTab:CreateButton({Name = "Сбросить статистику", Callback = function() S.FarmRuns = 0; farmStats:Set("Забегов: 0") end})
 
--- === ФАРМ КОНФЕТ ===
+FarmTab:CreateDivider()
+FarmTab:CreateSection("Авто-открытие сундуков")
+FarmTab:CreateToggle({Name = "Авто-сундуки (Trigger/Prompt)", CurrentValue = false, Flag = "AutoChestToggle",
+    Callback = function(v) S.AutoChest = v end})
+FarmTab:CreateLabel("Активирует Trigger у сундуков и ProximityPrompt.")
+
 FarmTab:CreateDivider()
 FarmTab:CreateSection("Фарм конфет (Halloween)")
-
 local candyStatus = FarmTab:CreateLabel("Статус: выключен")
 local candyStatsHouse = FarmTab:CreateLabel("Домов: 0")
 local candyStatsCandy = FarmTab:CreateLabel("Конфет: 0")
-
-local CandyPool = {}
-local candyConnection = nil
-local candyCounts = { house = 0, blue = 0, yellow = 0, purple = 0 }
 
 local function candyForce(part)
     if CandyPool[part] then return end
@@ -317,12 +308,7 @@ local function candyForce(part)
             return
         end
         local hrp = getHRP()
-        if hrp then
-            part.CFrame = hrp.CFrame
-            part.Size = Vector3.new(10, 10, 10)
-            part.CanCollide = false
-            part.Transparency = 1
-        end
+        if hrp then part.CFrame = hrp.CFrame; part.Size = Vector3.new(10,10,10); part.CanCollide = false; part.Transparency = 1 end
     end)
 end
 
@@ -381,7 +367,9 @@ FarmTab:CreateToggle({Name = "Фарм конфет", CurrentValue = false, Flag
 FarmTab:CreateToggle({Name = "Скрывать UI (Backpack)", CurrentValue = false, Flag = "CandyHideUI", Callback = function(v) S.CandyHideUI = v; pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, not v) end) end})
 FarmTab:CreateToggle({Name = "Anti-AFK", CurrentValue = true, Flag = "AntiAFK", Callback = function(v) S.AntiAFK = v end})
 
+-- ============================================================
 -- МАГАЗИН
+-- ============================================================
 local ShopTab = Window:CreateTab("Магазин", 4483362458)
 local statusLabel  = ShopTab:CreateLabel("Статус: загрузка...")
 local priceLabel   = ShopTab:CreateLabel("Цена за 1 шт: " .. TREE_PRICE .. " " .. G)
@@ -414,7 +402,6 @@ local function updateShopUI()
         else verdictLabel:Set(string.format("Вердикт: НЕ хватает ❌ (недостаёт %d %s)", need - S.Gold, G)) end
     end)
 end
-
 task.spawn(function() while true do task.wait(0.4); refreshGold(); updateShopUI() end end)
 
 ShopTab:CreateButton({Name = "Купить ёлки", Callback = function()
@@ -441,9 +428,18 @@ ShopTab:CreateButton({Name = "Купить ёлки", Callback = function()
     RapyScript:Notify({Title = "RapyScript", Content = string.format("Хватает ✅ Покупка: %d шт × %d = %d %s", S.TreeQty, TREE_PRICE, need, G), Duration = 3})
 end})
 
--- ДВИЖЕНИЕ (кроме Fly — он отдельно)
+ShopTab:CreateDivider()
+ShopTab:CreateSection("Авто-покупка предметов")
+ShopTab:CreateToggle({Name = "Авто-покупка вкл", CurrentValue = false, Flag = "AutoBuyToggle", Callback = function(v) S.AutoBuy = v end})
+ShopTab:CreateInput({Name = "Название кнопки (пусто = все Buy)", PlaceholderText = "Buy Pine / Buy Wood...", RemoveTextAfterFocusLost = false, Flag = "AutoBuyItemInput",
+    Callback = function(t) S.AutoBuyItem = tostring(t or "") end})
+ShopTab:CreateLabel("Кликает видимые Buy-кнопки в открытом магазине раз в 1 сек.")
+
+-- ============================================================
+-- ДВИЖЕНИЕ
+-- ============================================================
 local MoveTab = Window:CreateTab("Движение", 4483362458)
-MoveTab:CreateLabel("Fly теперь отдельным окном (Universal Fly V4).")
+MoveTab:CreateLabel("Fly — отдельное окно (Universal Fly V4).")
 MoveTab:CreateButton({Name = "Запустить окно Fly V4", Callback = function()
     loadstring(game:HttpGet("https://scriptblox.com/raw/Universal-Script-Fly-V4-modern-244457"))()
 end})
@@ -451,18 +447,8 @@ end})
 MoveTab:CreateToggle({Name = "Speed", CurrentValue = false, Flag = "SpeedToggle", Callback = function(v) S.Speed = v end})
 MoveTab:CreateSlider({Name = "Скорость ходьбы", Range = {16, 200}, Increment = 4, Suffix = " studs/s", CurrentValue = 16, Flag = "WalkSpeed", Callback = function(v) S.WalkSpeed = v end})
 MoveTab:CreateToggle({Name = "Noclip", CurrentValue = false, Flag = "NoclipToggle", Callback = function(v) S.NoClip = v end})
-
-local function setupInfJump()
-    if infJumpConn then infJumpConn:Disconnect(); infJumpConn = nil end
-    infJumpConn = UserInputService.InputBegan:Connect(function(input, gpe)
-        if gpe then return end
-        if S.InfJump and input.KeyCode == Enum.KeyCode.Space then
-            local hum = getHumanoid()
-            if hum then pcall(function() hum:ChangeState(Enum.HumanoidStateType.Jumping) end) end
-        end
-    end)
-end
-MoveTab:CreateToggle({Name = "Бесконечный прыжок", CurrentValue = false, Flag = "InfJumpToggle", Callback = function(v) S.InfJump = v; setupInfJump() end})
+MoveTab:CreateToggle({Name = "Бесконечный прыжок", CurrentValue = false, Flag = "InfJumpToggle", Callback = function(v) S.InfJump = v end})
+MoveTab:CreateToggle({Name = "Anti-Fling / Anti-Ragdoll", CurrentValue = true, Flag = "AntiFlingToggle", Callback = function(v) S.AntiFling = v end})
 
 MoveTab:CreateToggle({Name = "God Mode", CurrentValue = false, Flag = "GodModeToggle",
     Callback = function(v)
@@ -485,9 +471,12 @@ MoveTab:CreateToggle({Name = "Water Godmode", CurrentValue = false, Flag = "Wate
 LocalPlayer.CharacterAdded:Connect(function()
     task.wait(0.5)
     if S.GodMode then local hum = getHumanoid(); if hum then hum.MaxHealth = math.huge; hum.Health = math.huge; hum.BreakJointsOnDeath = false end end
+    local hrp = getHRP(); if hrp then lastGoodCF = hrp.CFrame end
 end)
 
--- ТЕЛЕПОРТЫ
+-- ============================================================
+-- ТЕЛЕПОРТЫ + SERVER HOP
+-- ============================================================
 local TpTab = Window:CreateTab("Телепорты", 4483362458)
 local function tpToCFrameSafe(cf)
     local hrp = getHRP(); if not hrp then return false end
@@ -523,6 +512,45 @@ end
 TpTab:CreateButton({Name = "Spider (Test Place)", Callback = function() tpToPlace("The Test Place", 1930665568) end})
 TpTab:CreateButton({Name = "Winter", Callback = function() tpToPlace("Winter Place", 1930866268) end})
 TpTab:CreateButton({Name = "Inner Cloud", Callback = function() tpToPlace("Inner Cloud", 1930863474) end})
+
+-- SERVER HOP
+TpTab:CreateDivider()
+TpTab:CreateSection("Server Hop")
+local function serverHop()
+    task.spawn(function()
+        local ok, err = pcall(function()
+            local url = "https://games.roblox.com/v1/games/537413528/servers/Public?sortOrder=Desc&limit=100&excludeFullGames=true"
+            local body
+            if request then
+                local res = request({Url = url, Method = "GET"})
+                body = res and res.Body
+            elseif http_request then
+                body = http_request({Url = url, Method = "GET"}).Body
+            else
+                body = game:HttpGet(url)
+            end
+            local data = HttpService:JSONDecode(body)
+            local servers = {}
+            if data and data.data then
+                for _, s in ipairs(data.data) do
+                    if s.playing and s.maxPlayers and s.playing < s.maxPlayers and s.id ~= game.JobId then
+                        table.insert(servers, s.id)
+                    end
+                end
+            end
+            if #servers > 0 then
+                local code = [[loadstring(game:HttpGet("https://raw.githubusercontent.com/rapy-code/rapy-babft/main/Script.lua"))()]]
+                if queue_on_teleport then queue_on_teleport(code)
+                elseif syn and syn.queue_on_teleport then syn.queue_on_teleport(code) end
+                TeleportService:TeleportToPlaceInstance(537413528, servers[math.random(1, #servers)], LocalPlayer)
+            else
+                RapyScript:Notify({Title = "RapyScript", Content = "Свободных серверов нет", Duration = 3})
+            end
+        end)
+        if not ok then RapyScript:Notify({Title = "RapyScript", Content = "Ошибка Server Hop", Duration = 3}) end
+    end)
+end
+TpTab:CreateButton({Name = "Server Hop (BABFT)", Callback = serverHop})
 
 TpTab:CreateButton({Name = "Spider: запустить фарм", Callback = function()
     task.spawn(function()
@@ -570,7 +598,9 @@ end})
 TpTab:CreateButton({Name = "Waterfall", Callback = function() tpByName("Waterfall", {"waterfall", "secret", "hidden"}) end})
 TpTab:CreateButton({Name = "Crystal Cave", Callback = function() tpByName("Crystal Cave", {"crystal", "cave", "portal"}) end})
 
+-- ============================================================
 -- ИГРОКИ
+-- ============================================================
 local PlayersTab = Window:CreateTab("Игроки", 4483362458)
 local function refreshPlayerList()
     local list = {}
@@ -603,7 +633,9 @@ PlayersTab:CreateToggle({Name = "Наблюдать", CurrentValue = false, Flag
     end})
 PlayersTab:CreateButton({Name = "Остановить наблюдение", Callback = function() if spectateConn then spectateConn:Disconnect(); spectateConn = nil end RapyScript:Notify({Title = "RapyScript", Content = "Стоп", Duration = 2}) end})
 
+-- ============================================================
 -- ТРОЛЛЬ
+-- ============================================================
 local TrollTab = Window:CreateTab("Тролль", 4483362458)
 local function flingPlayer(target)
     if not target or not target.Character then return false end
@@ -623,7 +655,9 @@ TrollTab:CreateButton({Name = "Откинуть всех", Callback = function()
     RapyScript:Notify({Title = "RapyScript", Content = "Откинуто: " .. count, Duration = 2})
 end})
 
+-- ============================================================
 -- ВИЗУАЛ
+-- ============================================================
 local VisualTab = Window:CreateTab("Визуал", 4483362458)
 VisualTab:CreateSection("ESP")
 VisualTab:CreateToggle({Name = "ESP вкл", CurrentValue = false, Flag = "ESPEnable", Callback = function(v) S.ESP = v end})
@@ -632,6 +666,18 @@ VisualTab:CreateToggle({Name = "Имя", CurrentValue = true, Flag = "ESPName", 
 VisualTab:CreateToggle({Name = "Линия", CurrentValue = true, Flag = "ESPLine", Callback = function(v) S.ESP_Line = v end})
 VisualTab:CreateToggle({Name = "HP", CurrentValue = true, Flag = "ESPHealth", Callback = function(v) S.ESP_HP = v end})
 VisualTab:CreateToggle({Name = "Дистанция", CurrentValue = true, Flag = "ESPDistance", Callback = function(v) S.ESP_Dist = v end})
+
+VisualTab:CreateSection("Время суток")
+VisualTab:CreateToggle({Name = "Включить время суток", CurrentValue = false, Flag = "TimeToggle",
+    Callback = function(v)
+        S.TimeEnabled = v
+        if v then Lighting.ClockTime = S.TimeValue end
+    end})
+VisualTab:CreateSlider({Name = "Час (0-24)", Range = {0, 24}, Increment = 0.5, Suffix = " ч", CurrentValue = 12, Flag = "TimeValue",
+    Callback = function(v)
+        S.TimeValue = v
+        if S.TimeEnabled then Lighting.ClockTime = v end
+    end})
 
 VisualTab:CreateSection("Графика")
 VisualTab:CreateToggle({Name = "Fullbright", CurrentValue = false, Flag = "Fullbright",
@@ -643,10 +689,10 @@ VisualTab:CreateToggle({Name = "Fullbright", CurrentValue = false, Flag = "Fullb
     end})
 VisualTab:CreateToggle({Name = "FOV вкл", CurrentValue = false, Flag = "FOVToggle", Callback = function(v) S.FOVEnabled = v end})
 VisualTab:CreateSlider({Name = "FOV", Range = {70, 120}, Increment = 5, CurrentValue = 70, Flag = "FOV", Callback = function(v) S.FOV = v end})
-VisualTab:CreateToggle({Name = "Время дня вкл", CurrentValue = false, Flag = "TimeToggle", Callback = function(v) S.TimeEnabled = v; if v then Lighting.ClockTime = S.TimeValue end end})
-VisualTab:CreateSlider({Name = "Время (часы)", Range = {0, 24}, Increment = 0.5, CurrentValue = 12, Flag = "TimeValue", Callback = function(v) S.TimeValue = v; if S.TimeEnabled then Lighting.ClockTime = v end end})
 
+-- ============================================================
 -- ФЕЙКИ
+-- ============================================================
 local FakeTab = Window:CreateTab("Фейки", 4483362458)
 local function showFakeKick(reason, duration)
     duration = duration or 5
@@ -669,7 +715,9 @@ end
 FakeTab:CreateButton({Name = "Фейк-кик (5 сек)", Callback = function() showFakeKick("Kicked by server.", 5) end})
 FakeTab:CreateButton({Name = "Фейк-бан (5 сек)", Callback = function() showFakeBan("Permanent ban.", 5) end})
 
+-- ============================================================
 -- ГОЛДА
+-- ============================================================
 local GoldTab = Window:CreateTab("Голда", 4483362458)
 local function fakeSetGold(amount)
     local data = LocalPlayer:FindFirstChild("data")
@@ -687,18 +735,232 @@ GoldTab:CreateButton({Name = "Фейк +100000 G", Callback = function()
 end})
 GoldTab:CreateLabel("⚠️ Только локальный визуал. Сервер не видит.")
 
--- ПОСТРОЙКИ
+-- ============================================================
+-- ПОСТРОЙКИ (компактный AutoBuild)
+-- ============================================================
 local BuildTab = Window:CreateTab("Постройки", 4483362458)
-BuildTab:CreateLabel("Привязки (рычаг → дверь) сохраняются через babft-loader.")
-BuildTab:CreateButton({Name = "Загрузить babft-loader", Callback = function()
-    task.spawn(function()
-        local ok = pcall(function() loadstring(game:HttpGet("https://raw.githubusercontent.com/Kostyoo/babft-loader/main/loader.lua"))() end)
-        RapyScript:Notify({Title = "RapyScript", Content = ok and "babft-loader загружен" or "Ошибка загрузки", Duration = 3})
-    end)
-end})
-BuildTab:CreateInput({Name = "Ссылка на .Build", PlaceholderText = "https://.../build.txt", RemoveTextAfterFocusLost = false, Callback = function(url) if url and #url > 0 then _G.PENDING_BUILD_URL = url; RapyScript:Notify({Title = "RapyScript", Content = "URL сохранён", Duration = 2}) end end})
+BuildTab:CreateSection("Компактный AutoBuild (мобильный)")
+BuildTab:CreateLabel("Маленькое окно с авто-масштабом под горизонтальный экран.")
+BuildTab:CreateLabel("Сохраняет блоки + связи (Weld/Hinge/Rope/Spring/Rod).")
 
+local function getPlot()
+    local p = workspace:FindFirstChild(LocalPlayer.Name)
+    if p then return p end
+    for _, d in ipairs(workspace:GetChildren()) do
+        if d:IsA("Model") or d:IsA("Folder") then
+            if d.Name:lower():find("plot") or d.Name:lower():find("boat") then return d end
+        end
+    end
+    return workspace
+end
+
+local function openCompactAutoBuild()
+    if buildGui then buildGui:Destroy(); buildGui = nil end
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "RapyBuildGui"
+    gui.ResetOnSpawn = false
+    gui.Parent = game:GetService("CoreGui")
+    buildGui = gui
+
+    local frame = Instance.new("Frame", gui)
+    frame.Size = UDim2.new(0, 190, 0, 95)
+    frame.Position = UDim2.new(0.02, 0, 0.25, 0)
+    frame.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+    frame.BorderSizePixel = 0
+    local corner = Instance.new("UICorner", frame); corner.CornerRadius = UDim.new(0, 8)
+    local stroke = Instance.new("UIStroke", frame); stroke.Color = Color3.fromRGB(252, 100, 1); stroke.Thickness = 1.5
+
+    -- авто-масштаб под горизонтальный телефон
+    local scale = Instance.new("UIScale", gui)
+    local vp = workspace.CurrentCamera.ViewportSize
+    if vp.X < 700 then scale.Scale = 0.75 else scale.Scale = 1 end
+
+    local title = Instance.new("TextLabel", frame)
+    title.Size = UDim2.new(1, -30, 0, 22)
+    title.Position = UDim2.new(0, 6, 0, 2)
+    title.BackgroundTransparency = 1
+    title.Text = "AutoBuild v" .. SCRIPT_VERSION
+    title.TextColor3 = Color3.fromRGB(255, 255, 255)
+    title.Font = Enum.Font.GothamBold
+    title.TextSize = 11
+    title.TextXAlignment = Enum.TextXAlignment.Left
+
+    local close = Instance.new("TextButton", frame)
+    close.Size = UDim2.new(0, 22, 0, 22)
+    close.Position = UDim2.new(1, -24, 0, 2)
+    close.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+    close.Text = "X"
+    close.TextColor3 = Color3.new(1,1,1)
+    close.TextSize = 11
+    close.Font = Enum.Font.GothamBold
+    local cc = Instance.new("UICorner", close); cc.CornerRadius = UDim.new(0, 6)
+    close.MouseButton1Click:Connect(function() gui:Destroy(); buildGui = nil end)
+
+    local nameBox = Instance.new("TextBox", frame)
+    nameBox.Size = UDim2.new(1, -12, 0, 20)
+    nameBox.Position = UDim2.new(0, 6, 0, 26)
+    nameBox.BackgroundColor3 = Color3.fromRGB(30, 30, 36)
+    nameBox.Text = "mybuild"
+    nameBox.TextColor3 = Color3.new(1,1,1)
+    nameBox.Font = Enum.Font.Gotham
+    nameBox.TextSize = 11
+    nameBox.ClearTextOnFocus = false
+    local nc = Instance.new("UICorner", nameBox); nc.CornerRadius = UDim.new(0, 4)
+
+    local function makeBtn(text, x, y, w, color, cb)
+        local b = Instance.new("TextButton", frame)
+        b.Size = UDim2.new(0, w, 0, 24)
+        b.Position = UDim2.new(0, x, 0, y)
+        b.BackgroundColor3 = color
+        b.Text = text
+        b.TextColor3 = Color3.new(1,1,1)
+        b.Font = Enum.Font.GothamBold
+        b.TextSize = 10
+        local c = Instance.new("UICorner", b); c.CornerRadius = UDim.new(0, 5)
+        b.MouseButton1Click:Connect(cb)
+        return b
+    end
+
+    local function saveBuild()
+        local name = nameBox.Text ~= "" and nameBox.Text or "mybuild"
+        local plot = getPlot()
+        local originPart = getHRP()
+        local origin = originPart and originPart.CFrame or CFrame.new()
+        local parts = {}
+        local map = {}
+        for _, d in ipairs(plot:GetDescendants()) do
+            if d:IsA("BasePart") and d ~= getHRP() and not d:IsDescendantOf(LocalPlayer.Character) then
+                map[d] = #parts + 1
+                table.insert(parts, {
+                    Name = d.Name,
+                    ClassName = d.ClassName,
+                    CFrame = (origin:ToObjectSpace(d.CFrame)),
+                    Size = d.Size,
+                    Color = {d.Color.R, d.Color.G, d.Color.B},
+                    Material = d.Material.Name,
+                    Transparency = d.Transparency,
+                    CanCollide = d.CanCollide,
+                    Anchored = d.Anchored,
+                })
+            end
+        end
+        local constraints = {}
+        for _, d in ipairs(plot:GetDescendants()) do
+            if d:IsA("WeldConstraint") or d:IsA("HingeConstraint") or d:IsA("RopeConstraint") or d:IsA("SpringConstraint") or d:IsA("RodConstraint") then
+                local p0 = d:FindFirstChild("Part0") and d.Part0 or nil
+                local p1 = d:FindFirstChild("Part1") and d.Part1 or nil
+                if p0 and p1 and map[p0] and map[p1] then
+                    table.insert(constraints, {
+                        ClassName = d.ClassName,
+                        Name = d.Name,
+                        A = map[p0],
+                        B = map[p1],
+                        Length = d:IsA("RopeConstraint") and d.Length or nil,
+                        Restitution = d:IsA("RopeConstraint") and d.Restitution or nil,
+                        LimitsEnabled = d:IsA("HingeConstraint") and d.LimitsEnabled or nil,
+                        LowerAngle = d:IsA("HingeConstraint") and d.LowerAngle or nil,
+                        UpperAngle = d:IsA("HingeConstraint") and d.UpperAngle or nil,
+                    })
+                end
+            elseif d:IsA("Attachment") then
+                local parentPart = d.Parent
+                if parentPart and map[parentPart] then
+                    table.insert(constraints, {
+                        ClassName = "Attachment",
+                        Name = d.Name,
+                        A = map[parentPart],
+                        CFrame = d.CFrame,
+                    })
+                end
+            end
+        end
+        local data = {origin = {origin:GetComponents()}, parts = parts, constraints = constraints}
+        local folder = "RapyScript_BABFT"
+        if not isfolder(folder) then makefolder(folder) end
+        if writefile then
+            writefile(folder .. "/" .. name .. ".build.json", HttpService:JSONEncode(data))
+            RapyScript:Notify({Title = "RapyScript", Content = "Сохранено: " .. name, Duration = 2})
+        end
+    end
+
+    local function loadBuild()
+        local name = nameBox.Text ~= "" and nameBox.Text or "mybuild"
+        local folder = "RapyScript_BABFT"
+        local path = folder .. "/" .. name .. ".build.json"
+        if not readfile or not isfile or not isfile(path) then
+            RapyScript:Notify({Title = "RapyScript", Content = "Файл не найден: " .. name, Duration = 2}); return
+        end
+        local ok, data = pcall(function() return HttpService:JSONDecode(readfile(path)) end)
+        if not ok or not data then return end
+        local plot = getPlot()
+        local originPart = getHRP()
+        local origin = originPart and originPart.CFrame or CFrame.new()
+        local created = {}
+        for i, pdata in ipairs(data.parts or {}) do
+            local part = Instance.new(pdata.ClassName)
+            part.Name = pdata.Name
+            part.Size = pdata.Size
+            part.CFrame = origin * CFrame.new(pdata.CFrame[1], pdata.CFrame[2], pdata.CFrame[3])
+            -- CFrame components from JSON
+            if type(pdata.CFrame) == "table" and #pdata.CFrame == 12 then
+                part.CFrame = origin * CFrame.new(
+                    pdata.CFrame[1], pdata.CFrame[2], pdata.CFrame[3],
+                    pdata.CFrame[4], pdata.CFrame[5], pdata.CFrame[6], pdata.CFrame[7],
+                    pdata.CFrame[8], pdata.CFrame[9], pdata.CFrame[10], pdata.CFrame[11], pdata.CFrame[12]
+                )
+            end
+            part.Color = Color3.new(pdata.Color[1], pdata.Color[2], pdata.Color[3])
+            part.Material = Enum.Material[pdata.Material] or Enum.Material.Plastic
+            part.Transparency = pdata.Transparency or 0
+            part.CanCollide = pdata.CanCollide ~= false
+            part.Anchored = pdata.Anchored == true
+            part.Parent = plot
+            created[i] = part
+        end
+        for _, cdata in ipairs(data.constraints or {}) do
+            if cdata.ClassName == "Attachment" then
+                local parentPart = created[cdata.A]
+                if parentPart then
+                    local att = Instance.new("Attachment")
+                    att.Name = cdata.Name
+                    att.CFrame = CFrame.new(cdata.CFrame[1], cdata.CFrame[2], cdata.CFrame[3])
+                    att.Parent = parentPart
+                end
+            else
+                local pA = created[cdata.A]
+                local pB = created[cdata.B]
+                if pA and pB then
+                    local con = Instance.new(cdata.ClassName)
+                    con.Name = cdata.Name or cdata.ClassName
+                    con.Part0 = pA
+                    con.Part1 = pB
+                    if cdata.ClassName == "RopeConstraint" then
+                        con.Length = cdata.Length or 5
+                        con.Restitution = cdata.Restitution or 0
+                    elseif cdata.ClassName == "HingeConstraint" then
+                        con.LimitsEnabled = cdata.LimitsEnabled == true
+                        con.LowerAngle = cdata.LowerAngle or -45
+                        con.UpperAngle = cdata.UpperAngle or 45
+                    end
+                    con.Parent = plot
+                end
+            end
+        end
+        RapyScript:Notify({Title = "RapyScript", Content = "Загружено: " .. name, Duration = 2})
+    end
+
+    makeBtn("Save", 6, 50, 56, Color3.fromRGB(40, 140, 70), saveBuild)
+    makeBtn("Load", 66, 50, 56, Color3.fromRGB(40, 100, 180), loadBuild)
+    makeBtn("Close", 126, 50, 56, Color3.fromRGB(180, 50, 50), function()
+        gui:Destroy(); buildGui = nil
+    end)
+end
+
+BuildTab:CreateButton({Name = "Открыть компактный AutoBuild", Callback = openCompactAutoBuild})
+
+-- ============================================================
 -- КВЕСТЫ
+-- ============================================================
 local QuestTab = Window:CreateTab("Квесты", 4483362458)
 local QUEST_LIST = {"Cloud","Dragon","Find Me","Soccer","The Box","Thin Ice","Target","Ramp"}
 local function fireQuestAction(action, questName)
@@ -747,7 +1009,9 @@ QuestTab:CreateButton({Name = "Выполнить все", Callback = function()
 end})
 QuestTab:CreateButton({Name = "Сдать", Callback = function() finishQuest() end})
 
+-- ============================================================
 -- НАСТРОЙКИ
+-- ============================================================
 local SetTab = Window:CreateTab("Настройки", 4483362458)
 SetTab:CreateToggle({Name = "Anti-Void", CurrentValue = true, Flag = "AntiVoid", Callback = function(v) S.AntiVoid = v end})
 SetTab:CreateToggle({Name = "Автозапуск скрипта (после телепорта)", CurrentValue = true, Flag = "AutoRun", Callback = function(v) S.AutoRun = v; applyAutoRun() end})
@@ -779,6 +1043,25 @@ local function getConfigs()
     return list
 end
 
+local function applyLoadedConfig()
+    pcall(function()
+        if S.Fullbright then
+            Lighting.Ambient = Color3.fromRGB(178,178,178)
+            Lighting.OutdoorAmbient = Color3.fromRGB(178,178,178)
+            Lighting.Brightness = 3
+        else
+            Lighting.Ambient = Color3.fromRGB(0,0,0)
+            Lighting.OutdoorAmbient = Color3.fromRGB(128,128,128)
+            Lighting.Brightness = 2
+        end
+        if S.FOVEnabled then workspace.CurrentCamera.FieldOfView = S.FOV end
+        if S.TimeEnabled then Lighting.ClockTime = S.TimeValue end
+        local hum = getHumanoid()
+        if hum and S.GodMode then hum.MaxHealth = math.huge; hum.Health = math.huge; hum.BreakJointsOnDeath = false end
+        if hum and S.Speed then hum.WalkSpeed = S.WalkSpeed end
+    end)
+end
+
 local function saveConfig(name)
     if not name or #name == 0 then return end
     pcall(function()
@@ -800,6 +1083,7 @@ local function loadConfig(name)
             for k, v in pairs(data) do if S[k] ~= nil then S[k] = v end end
         end
     end)
+    applyLoadedConfig()
     RapyScript:Notify({Title = "RapyScript", Content = "Загружено: " .. name, Duration = 2})
 end
 
@@ -813,7 +1097,9 @@ SetTab:CreateButton({Name = "Загрузить выбранный", Callback = 
 end})
 SetTab:CreateButton({Name = "Обновить список", Callback = function() configList:Refresh(getConfigs()) end})
 
+-- ============================================================
 -- ESP
+-- ============================================================
 local function getTeamColor(p) return p.Team and p.Team.TeamColor and p.Team.TeamColor.Color or Color3.new(1,1,1) end
 local function createESP(p)
     if p == LocalPlayer then return end
@@ -831,12 +1117,49 @@ for _, p in ipairs(Players:GetPlayers()) do createESP(p) end
 Players.PlayerAdded:Connect(createESP)
 Players.PlayerRemoving:Connect(removeESP)
 
+-- ============================================================
+-- ОСНОВНОЙ ЦИКЛ (InfJump + AntiFling + ESP + AutoChest + AutoBuy)
+-- ============================================================
 RunService.RenderStepped:Connect(function()
+    -- Infinite Jump
+    if S.InfJump then
+        local hum = getHumanoid()
+        if hum and hum.Health > 0 then
+            local state = hum:GetState()
+            if state ~= Enum.HumanoidStateType.Jumping and state ~= Enum.HumanoidStateType.Freefall then
+                pcall(function() hum:ChangeState(Enum.HumanoidStateType.Jumping) end)
+            end
+        end
+    end
+
+    -- Anti-Fling
+    if S.AntiFling and LocalPlayer.Character then
+        local hrp = getHRP()
+        local hum = getHumanoid()
+        if hrp and hum then
+            local hasFly = hrp:FindFirstChildOfClass("BodyVelocity") or hrp:FindFirstChildOfClass("BodyGyro")
+            if not hasFly then
+                local st = hum:GetState()
+                if hrp.Velocity.Magnitude > 250 or hum.PlatformStand or st == Enum.HumanoidStateType.Ragdoll or st == Enum.HumanoidStateType.Physics then
+                    if lastGoodCF then pcall(function() hrp.CFrame = lastGoodCF end) end
+                    hrp.Velocity = Vector3.zero
+                    hrp.RotVelocity = Vector3.zero
+                    pcall(function() hum.PlatformStand = false; hum:ChangeState(Enum.HumanoidStateType.GettingUp) end)
+                else
+                    if not lastGoodCF or (hrp.Position - lastGoodCF.Position).Magnitude > 1 then
+                        lastGoodCF = hrp.CFrame
+                    end
+                end
+            end
+        end
+    end
+
     if S.NoClip and LocalPlayer.Character then for _, part in ipairs(LocalPlayer.Character:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide = false end end end
     if S.Speed and LocalPlayer.Character then local hum = getHumanoid(); if hum then hum.WalkSpeed = S.WalkSpeed end end
     if S.AntiVoid and LocalPlayer.Character then local hrp = getHRP(); if hrp and hrp.Position.Y < -50 then hrp.CFrame = CFrame.new(hrp.Position.X, 50, hrp.Position.Z) end end
     if S.FOVEnabled then workspace.CurrentCamera.FieldOfView = S.FOV end
     if S.TimeEnabled then Lighting.ClockTime = S.TimeValue end
+
     if S.ESP then
         for p, d in pairs(espObjects) do
             local char = p.Character
@@ -844,14 +1167,13 @@ RunService.RenderStepped:Connect(function()
             local hrp = char and char:FindFirstChild("HumanoidRootPart")
             local hum = char and char:FindFirstChildOfClass("Humanoid")
             if head and hrp and hum and hum.Health > 0 then
-                local ok, size = pcall(function() return char:GetExtentsSize() end)
                 local headPos, onScreen = workspace.CurrentCamera:WorldToViewportPoint(head.Position + Vector3.new(0,0.5,0))
                 local legsPos = workspace.CurrentCamera:WorldToViewportPoint(hrp.Position - Vector3.new(0,3,0))
                 local bh = math.abs(headPos.Y - legsPos.Y)
                 local bw = bh / 1.5
-                if ok and size then bw = math.max(bw, size.X * 1.2) end
                 local color = getTeamColor(p)
-                if onScreen then
+                local dist = (workspace.CurrentCamera.CFrame.Position - head.Position).Magnitude
+                if onScreen and dist < 5000 then
                     d.Box.Visible = S.ESP_Box; d.BoxOutline.Visible = S.ESP_Box
                     if S.ESP_Box then d.Box.Size = Vector2.new(bw, bh); d.Box.Position = Vector2.new(headPos.X - bw/2, headPos.Y - bh/2); d.Box.Color = color; d.BoxOutline.Size = Vector2.new(bw + 2, bh + 2); d.BoxOutline.Position = Vector2.new(headPos.X - bw/2 - 1, headPos.Y - bh/2 - 1) end
                     d.HealthBg.Visible = S.ESP_HP; d.Health.Visible = S.ESP_HP
@@ -861,7 +1183,7 @@ RunService.RenderStepped:Connect(function()
                     d.Name.Visible = S.ESP_Name
                     if S.ESP_Name then d.Name.Text = p.DisplayName or p.Name; d.Name.Position = Vector2.new(headPos.X, headPos.Y - bh/2 - 20); d.Name.Color = color end
                     d.Distance.Visible = S.ESP_Dist
-                    if S.ESP_Dist then local dist = (workspace.CurrentCamera.CFrame.Position - head.Position).Magnitude; d.Distance.Text = string.format("%d studs", dist); d.Distance.Position = Vector2.new(headPos.X, headPos.Y + bh/2 + 2); d.Distance.Color = Color3.fromRGB(200,200,200) end
+                    if S.ESP_Dist then d.Distance.Text = string.format("%d studs", dist); d.Distance.Position = Vector2.new(headPos.X, headPos.Y + bh/2 + 2); d.Distance.Color = Color3.fromRGB(200,200,200) end
                 else
                     d.Box.Visible = false; d.BoxOutline.Visible = false; d.HealthBg.Visible = false; d.Health.Visible = false; d.Line.Visible = false; d.Name.Visible = false; d.Distance.Visible = false
                 end
@@ -874,7 +1196,87 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- ФОН ЗАГРУЗКА МАГАЗИНА
+-- ============================================================
+-- ФОНОВЫЕ ЦИКЛЫ (AutoChest + AutoBuy)
+-- ============================================================
+task.spawn(function()
+    while true do
+        task.wait(0.8)
+        if S.AutoChest then
+            local hrp = getHRP()
+            if hrp then
+                pcall(function()
+                    for _, d in ipairs(workspace:GetDescendants()) do
+                        if d:IsA("ProximityPrompt") and d.Enabled then
+                            local parent = d.Parent
+                            local pname = (parent and parent.Name or ""):lower()
+                            if pname:find("chest") or pname:find("reward") or pname:find("crate") then
+                                if not chestCooldowns[d] or tick() - chestCooldowns[d] > 2 then
+                                    fireproximityprompt(d)
+                                    chestCooldowns[d] = tick()
+                                end
+                            end
+                        elseif d:IsA("BasePart") and d.Name == "Trigger" then
+                            local par = d.Parent
+                            local pn = (par and par.Name or ""):lower()
+                            if pn:find("chest") or pn:find("reward") then
+                                if not chestCooldowns[d] or tick() - chestCooldowns[d] > 2 then
+                                    pcall(function()
+                                        firetouchinterest(hrp, d, 0)
+                                        task.wait(0.05)
+                                        firetouchinterest(hrp, d, 1)
+                                    end)
+                                    chestCooldowns[d] = tick()
+                                end
+                            end
+                        end
+                    end
+                end)
+            end
+        end
+
+        if S.AutoBuy then
+            pcall(function()
+                local containers = { LocalPlayer:FindFirstChild("PlayerGui"), game:GetService("CoreGui") }
+                local filter = S.AutoBuyItem and S.AutoBuyItem:lower() or ""
+                for _, c in ipairs(containers) do
+                    if c then
+                        for _, obj in ipairs(c:GetDescendants()) do
+                            if obj:IsA("TextButton") and obj.Visible and obj.Active ~= false then
+                                local txt = tostring(obj.Text):lower()
+                                local match = false
+                                if filter ~= "" then
+                                    if txt:find(filter) then match = true end
+                                else
+                                    if txt:find("buy") or txt:find("купить") then match = true end
+                                end
+                                if match then
+                                    local triggered = false
+                                    if getconnections then
+                                        local okc, conns = pcall(getconnections, obj.MouseButton1Click)
+                                        if okc and conns and #conns > 0 then
+                                            for _, con in pairs(conns) do
+                                                if con.Function then task.spawn(con.Function); triggered = true
+                                                elseif con.callback then task.spawn(con.callback); triggered = true end
+                                            end
+                                        end
+                                    end
+                                    if not triggered then
+                                        if firesignal then pcall(firesignal, obj.MouseButton1Click)
+                                        else pcall(function() obj.MouseButton1Click:Fire() end) end
+                                    end
+                                    task.wait(0.3)
+                                end
+                            end
+                        end
+                    end
+                end
+            end)
+        end
+    end
+end)
+
+-- === ФОН ЗАГРУЗКА МАГАЗИНА ===
 task.spawn(function()
     task.wait(0.5)
     pcall(function() loadstring(game:HttpGet('https://guardscripts.com/loader/script?id=g_09dafbcd', true))() end)
@@ -894,6 +1296,6 @@ end)
 
 RapyScript:Notify({
     Title = "RapyScript",
-    Content = "Обновление 5.8 - загружен.",
+    Content = "Обновление " .. SCRIPT_VERSION .. " - загружен.",
     Duration = 5,
 })
