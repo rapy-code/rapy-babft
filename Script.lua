@@ -1,5 +1,5 @@
 -- ============================================================
--- RapyScript | BABFT FULL (ALL TABS)
+-- RapyScript | BABFT FULL + TROLL + AUTORUN
 -- ============================================================
 
 local RapyScript = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
@@ -34,6 +34,7 @@ local S = {
     FarmAutoRespawn = true,
     FarmWaitAfterDeath = 2.0,
     InfJump = false,
+    TrollPower = 500,
 }
 
 local espObjects = {}
@@ -48,6 +49,7 @@ local selectedPlayer = nil
 local selectedQuest = nil
 local questRunning = false
 
+-- === ANTI-KICK (клиентский) ===
 pcall(function()
     if hookmetamethod and getnamecallmethod then
         local old
@@ -56,6 +58,15 @@ pcall(function()
             if (m == "Kick" or m == "kick") and self == LocalPlayer then return nil end
             return old(self, ...)
         end))
+    end
+end)
+
+-- === АВТОЗАПУСК СКРИПТА ПРИ ТЕЛЕПОРТЕ ===
+pcall(function()
+    if queue_on_teleport then
+        queue_on_teleport([[
+            loadstring(game:HttpGet("https://raw.githubusercontent.com/rapy-code/rapy-babft/main/Script.lua"))()
+        ]])
     end
 end)
 
@@ -105,7 +116,7 @@ end
 local Window = RapyScript:CreateWindow({
     Name = "RapyScript",
     LoadingTitle = "RapyScript",
-    LoadingSubtitle = "BABFT FULL",
+    LoadingSubtitle = "BABFT FULL + TROLL",
     ConfigurationSaving = {
         Enabled = true,
         FolderName = "RapyScript_BABFT",
@@ -114,6 +125,7 @@ local Window = RapyScript:CreateWindow({
     KeySystem = false,
 })
 
+-- === ЧИСТКА "button" ===
 task.spawn(function()
     local CoreGui = game:GetService("CoreGui")
     for _ = 1, 30 do
@@ -136,6 +148,7 @@ task.spawn(function()
     end
 end)
 
+-- === ГОЛДА ===
 local GOLD_NAMES = {"gold","Gold","GoldValue","goldvalue","Wood","wood"}
 local DATA_NAMES = {"data","Data","stats","Stats","playerdata","PlayerData"}
 
@@ -346,7 +359,7 @@ ShopTab:CreateButton({Name = "Купить ёлки", Callback = function()
     RapyScript:Notify({Title = "RapyScript", Content = string.format("Хватает ✅ Покупка: %d шт × %d = %d %s", S.TreeQty, TREE_PRICE, need, G), Duration = 3})
 end})
 
--- ДВИЖЕНИЕ
+-- ДВИЖЕНИЕ (Fly исправлен для телефона)
 local MoveTab = Window:CreateTab("Движение", 4483362458)
 
 local function cleanupFly()
@@ -378,11 +391,14 @@ local function startFly()
         if UserInputService:IsKeyDown(Enum.KeyCode.D) then move = move + cam.CFrame.RightVector end
         if UserInputService:IsKeyDown(Enum.KeyCode.Space) then move = move + Vector3.new(0,1,0) end
         if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then move = move - Vector3.new(0,1,0) end
+        if UserInputService.TouchEnabled and UserInputService:IsMouseButtonPressed(Enum.UserInputType.Touch) then
+            move = -cam.CFrame.LookVector
+        end
         flyBV.Velocity = move.Magnitude > 0 and move.Unit * S.FlySpeed or Vector3.zero
     end)
 end
 
-MoveTab:CreateToggle({Name = "Fly (WASD + Space/Ctrl)", CurrentValue = false, Flag = "FlyToggle",
+MoveTab:CreateToggle({Name = "Fly (WASD + Space/Ctrl / Touch)", CurrentValue = false, Flag = "FlyToggle",
     Callback = function(v) S.Fly = v; if v then startFly() else cleanupFly() end end})
 MoveTab:CreateSlider({Name = "Скорость полёта", Range = {10, 200}, Increment = 5, Suffix = " studs/s", CurrentValue = 50, Flag = "FlySpeed", Callback = function(v) S.FlySpeed = v end})
 MoveTab:CreateToggle({Name = "Speed (быстрая ходьба)", CurrentValue = false, Flag = "SpeedToggle", Callback = function(v) S.Speed = v end})
@@ -554,6 +570,38 @@ PlayersTab:CreateToggle({Name = "Наблюдать (камера)", CurrentValu
     end})
 PlayersTab:CreateButton({Name = "Остановить наблюдение", Callback = function() if spectateConn then spectateConn:Disconnect(); spectateConn = nil end RapyScript:Notify({Title = "RapyScript", Content = "Наблюдение стоп", Duration = 2}) end})
 
+-- ТРОЛЛЬ (откидывание игроков)
+local TrollTab = Window:CreateTab("Тролль", 4483362458)
+TrollTab:CreateSection("Откинуть игрока (как в MM2)")
+
+local function flingPlayer(target)
+    if not target or not target.Character then return false end
+    local hrp = target.Character:FindFirstChild("HumanoidRootPart")
+    local hum = target.Character:FindFirstChildOfClass("Humanoid")
+    if not hrp or not hum then return false end
+    pcall(function()
+        hrp.CFrame = hrp.CFrame + Vector3.new(0, 0, 0)
+        hrp.Velocity = Vector3.new(S.TrollPower, S.TrollPower * 2, S.TrollPower)
+        hum.PlatformStand = true
+    end)
+    return true
+end
+
+TrollTab:CreateSlider({Name = "Сила откидывания", Range = {100, 2000}, Increment = 50, CurrentValue = 500, Flag = "TrollPower", Callback = function(v) S.TrollPower = v end})
+TrollTab:CreateButton({Name = "Откинуть выбранного игрока", Callback = function()
+    if not selectedPlayer or not selectedPlayer.Character then RapyScript:Notify({Title = "RapyScript", Content = "Выбери игрока во вкладке Игроки", Duration = 2}); return end
+    if flingPlayer(selectedPlayer) then RapyScript:Notify({Title = "RapyScript", Content = "Откинут: " .. selectedPlayer.Name, Duration = 2}) end
+end})
+TrollTab:CreateButton({Name = "Откинуть всех игроков", Callback = function()
+    local count = 0
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer then
+            if flingPlayer(p) then count = count + 1 end
+        end
+    end
+    RapyScript:Notify({Title = "RapyScript", Content = "Откинуто: " .. count, Duration = 2})
+end})
+
 -- ВИЗУАЛ
 local VisualTab = Window:CreateTab("Визуал", 4483362458)
 VisualTab:CreateSection("ESP")
@@ -571,7 +619,6 @@ VisualTab:CreateToggle({Name = "Fullbright", CurrentValue = false, Flag = "Fullb
         Lighting.Ambient = v and Color3.fromRGB(178,178,178) or Color3.fromRGB(0,0,0)
         Lighting.OutdoorAmbient = v and Color3.fromRGB(178,178,178) or Color3.fromRGB(128,128,128)
         Lighting.Brightness = v and 3 or 2
-        Lighting.FogEnd = v and 1e6 or 1000
     end})
 VisualTab:CreateToggle({Name = "FOV вкл", CurrentValue = false, Flag = "FOVToggle", Callback = function(v) S.FOVEnabled = v end})
 VisualTab:CreateSlider({Name = "FOV", Range = {70, 120}, Increment = 5, CurrentValue = 70, Flag = "FOV", Callback = function(v) S.FOV = v end})
@@ -833,6 +880,6 @@ end)
 
 RapyScript:Notify({
     Title = "RapyScript",
-    Content = "11 вкладок загружены (FULL).",
+    Content = "Обновление RapyScript 5.7.",
     Duration = 5,
 })
