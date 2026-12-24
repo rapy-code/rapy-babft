@@ -1,5 +1,5 @@
 -- ============================================================
--- RapyScript | BABFT FULL + CANDY FARM + CONFIGS
+-- RapyScript | BABFT FULL + CANDY + FLY V4 + CONFIGS
 -- ============================================================
 
 local RapyScript = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
@@ -10,13 +10,13 @@ local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
 local TeleportService = game:GetService("TeleportService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
 local LocalPlayer = Players.LocalPlayer
 
 local TREE_PRICE = 80
 local G = "G"
 
 local S = {
-    Fly = false, FlySpeed = 50,
     Speed = false, WalkSpeed = 16,
     NoClip = false,
     GodMode = false,
@@ -46,7 +46,6 @@ local shopGui, shopTextBox, shopBuyBtn = nil, nil, nil
 local farmThread = nil
 local farmReturnCF = nil
 local farmWasRunning = false
-local flyBV, flyConn = nil, nil
 local infJumpConn = nil
 local spectateConn = nil
 local selectedPlayer = nil
@@ -66,14 +65,15 @@ pcall(function()
     end
 end)
 
--- === AUTORUN (queue_on_teleport) ===
+-- === AUTORUN ===
 local function applyAutoRun()
     pcall(function()
         if S.AutoRun then
+            local code = [[loadstring(game:HttpGet("https://raw.githubusercontent.com/rapy-code/rapy-babft/main/Script.lua"))()]]
             if queue_on_teleport then
-                queue_on_teleport([[loadstring(game:HttpGet("https://raw.githubusercontent.com/rapy-code/rapy-babft/main/Script.lua"))()]])
+                queue_on_teleport(code)
             elseif syn and syn.queue_on_teleport then
-                syn.queue_on_teleport([[loadstring(game:HttpGet("https://raw.githubusercontent.com/rapy-code/rapy-babft/main/Script.lua"))()]])
+                syn.queue_on_teleport(code)
             end
         end
     end)
@@ -84,7 +84,6 @@ local function getHRP()
     local c = LocalPlayer.Character
     return c and c:FindFirstChild("HumanoidRootPart")
 end
-
 local function getHumanoid()
     local c = LocalPlayer.Character
     return c and c:FindFirstChildOfClass("Humanoid")
@@ -126,7 +125,7 @@ end
 local Window = RapyScript:CreateWindow({
     Name = "RapyScript",
     LoadingTitle = "RapyScript",
-    LoadingSubtitle = "BABFT FULL + CANDY FARM",
+    LoadingSubtitle = "BABFT FULL + CANDY + FLY",
     ConfigurationSaving = { Enabled = false },
     KeySystem = false,
 })
@@ -298,7 +297,7 @@ FarmTab:CreateSlider({Name = "Ожидание после смерти", Range =
 FarmTab:CreateToggle({Name = "Авто-респавн", CurrentValue = true, Flag = "FarmAutoRespawnToggle", Callback = function(v) S.FarmAutoRespawn = v end})
 FarmTab:CreateButton({Name = "Сбросить статистику", Callback = function() S.FarmRuns = 0; farmStats:Set("Забегов: 0") end})
 
--- === ФАРМ КОНФЕТ (Halloween) ===
+-- === ФАРМ КОНФЕТ ===
 FarmTab:CreateDivider()
 FarmTab:CreateSection("Фарм конфет (Halloween)")
 
@@ -310,7 +309,7 @@ local CandyPool = {}
 local candyConnection = nil
 local candyCounts = { house = 0, blue = 0, yellow = 0, purple = 0 }
 
-local function candyForce(part, ws)
+local function candyForce(part)
     if CandyPool[part] then return end
     CandyPool[part] = RunService.Heartbeat:Connect(function()
         if not S.CandyFarm or not part or not part.Parent then
@@ -336,9 +335,7 @@ local function candyAutoFarm()
             candyForce(sdf)
             sdf:SetAttribute("Forced", true)
         end
-        if sdf.Name == "GiantHand" then
-            pcall(function() sdf:Destroy() end)
-        end
+        if sdf.Name == "GiantHand" then pcall(function() sdf:Destroy() end) end
     end
     candyStatsHouse:Set("Домов: " .. candyCounts.house)
 end
@@ -347,15 +344,8 @@ local function startCandyFarm()
     if candyThread then task.cancel(candyThread) end
     if candyConnection then candyConnection:Disconnect() end
     local houses = workspace:FindFirstChild("Houses")
-    if not houses then
-        RapyScript:Notify({Title = "RapyScript", Content = "Нет Houses (ивент не активен)", Duration = 4})
-        return
-    end
-    candyConnection = houses.ChildAdded:Connect(function()
-        if not S.CandyFarm then return end
-        task.wait(0.3)
-        candyAutoFarm()
-    end)
+    if not houses then RapyScript:Notify({Title = "RapyScript", Content = "Нет Houses (ивент не активен)", Duration = 4}); return end
+    candyConnection = houses.ChildAdded:Connect(function() if not S.CandyFarm then return end task.wait(0.3) candyAutoFarm() end)
     candyThread = task.spawn(function()
         while S.CandyFarm do
             pcall(function()
@@ -383,21 +373,13 @@ FarmTab:CreateToggle({Name = "Фарм конфет", CurrentValue = false, Flag
         if v then startCandyFarm() else
             if candyThread then task.cancel(candyThread); candyThread = nil end
             if candyConnection then candyConnection:Disconnect(); candyConnection = nil end
-            for p, c in pairs(CandyPool) do pcall(function() c:Disconnect() end) end
+            for _, c in pairs(CandyPool) do pcall(function() c:Disconnect() end) end
             CandyPool = {}
             candyStatus:Set("Статус: выключен")
         end
     end})
-
-FarmTab:CreateToggle({Name = "Скрывать UI (Backpack)", CurrentValue = false, Flag = "CandyHideUI",
-    Callback = function(v)
-        S.CandyHideUI = v
-        pcall(function()
-            StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, not v)
-        end)
-    end})
-FarmTab:CreateToggle({Name = "Anti-AFK", CurrentValue = true, Flag = "AntiAFK",
-    Callback = function(v) S.AntiAFK = v end})
+FarmTab:CreateToggle({Name = "Скрывать UI (Backpack)", CurrentValue = false, Flag = "CandyHideUI", Callback = function(v) S.CandyHideUI = v; pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, not v) end) end})
+FarmTab:CreateToggle({Name = "Anti-AFK", CurrentValue = true, Flag = "AntiAFK", Callback = function(v) S.AntiAFK = v end})
 
 -- МАГАЗИН
 local ShopTab = Window:CreateTab("Магазин", 4483362458)
@@ -407,11 +389,8 @@ local costLabel    = ShopTab:CreateLabel("Покупка: 1 шт × " .. TREE_PR
 local goldLabel    = ShopTab:CreateLabel("Голда: определяется...")
 local verdictLabel = ShopTab:CreateLabel("Вердикт: —")
 
-ShopTab:CreateInput({
-    Name = "Сколько ёлок купить", PlaceholderText = "Например: 25",
-    RemoveTextAfterFocusLost = false, Flag = "TreeQtyInput",
-    Callback = function(text) local n = tonumber(text); if n and n >= 1 then S.TreeQty = math.floor(n) end end,
-})
+ShopTab:CreateInput({Name = "Сколько ёлок купить", PlaceholderText = "Например: 25", RemoveTextAfterFocusLost = false, Flag = "TreeQtyInput",
+    Callback = function(text) local n = tonumber(text); if n and n >= 1 then S.TreeQty = math.floor(n) end end})
 
 local function syncQty()
     pcall(function()
@@ -441,12 +420,8 @@ task.spawn(function() while true do task.wait(0.4); refreshGold(); updateShopUI(
 ShopTab:CreateButton({Name = "Купить ёлки", Callback = function()
     syncQty(); refreshGold(); updateShopUI()
     local need = S.TreeQty * TREE_PRICE
-    if S.Gold < need then
-        RapyScript:Notify({Title = "RapyScript", Content = string.format("НЕ хватает ❌ Голда: %d / Нужно: %d", S.Gold, need), Duration = 4}); return
-    end
-    if not shopBuyBtn or not shopTextBox then
-        RapyScript:Notify({Title = "RapyScript", Content = "Магазин ещё не готов", Duration = 3}); return
-    end
+    if S.Gold < need then RapyScript:Notify({Title = "RapyScript", Content = string.format("НЕ хватает ❌ Голда: %d / Нужно: %d", S.Gold, need), Duration = 4}); return end
+    if not shopBuyBtn or not shopTextBox then RapyScript:Notify({Title = "RapyScript", Content = "Магазин ещё не готов", Duration = 3}); return end
     pcall(function() shopTextBox.Text = tostring(S.TreeQty) end)
     task.wait(0.1)
     local triggered = false
@@ -466,48 +441,13 @@ ShopTab:CreateButton({Name = "Купить ёлки", Callback = function()
     RapyScript:Notify({Title = "RapyScript", Content = string.format("Хватает ✅ Покупка: %d шт × %d = %d %s", S.TreeQty, TREE_PRICE, need, G), Duration = 3})
 end})
 
--- ДВИЖЕНИЕ
+-- ДВИЖЕНИЕ (кроме Fly — он отдельно)
 local MoveTab = Window:CreateTab("Движение", 4483362458)
+MoveTab:CreateLabel("Fly теперь отдельным окном (Universal Fly V4).")
+MoveTab:CreateButton({Name = "Запустить окно Fly V4", Callback = function()
+    loadstring(game:HttpGet("https://scriptblox.com/raw/Universal-Script-Fly-V4-modern-244457"))()
+end})
 
-local function cleanupFly()
-    if flyConn then flyConn:Disconnect(); flyConn = nil end
-    if flyBV then pcall(function() flyBV:Destroy() end); flyBV = nil end
-    local hum = getHumanoid()
-    if hum then hum.PlatformStand = false end
-end
-
-local function startFly()
-    cleanupFly()
-    local hum = getHumanoid()
-    if hum then hum.PlatformStand = true end
-    flyConn = RunService.Heartbeat:Connect(function()
-        if not S.Fly then return end
-        local hrp = getHRP(); if not hrp then return end
-        if not flyBV or flyBV.Parent ~= hrp then
-            if flyBV then pcall(function() flyBV:Destroy() end) end
-            flyBV = Instance.new("BodyVelocity")
-            flyBV.MaxForce = Vector3.new(9e9, 9e9, 9e9)
-            flyBV.Velocity = Vector3.zero
-            flyBV.Parent = hrp
-        end
-        local cam = workspace.CurrentCamera
-        local move = Vector3.zero
-        if UserInputService:IsKeyDown(Enum.KeyCode.W) then move = move - cam.CFrame.LookVector end
-        if UserInputService:IsKeyDown(Enum.KeyCode.S) then move = move + cam.CFrame.LookVector end
-        if UserInputService:IsKeyDown(Enum.KeyCode.A) then move = move - cam.CFrame.RightVector end
-        if UserInputService:IsKeyDown(Enum.KeyCode.D) then move = move + cam.CFrame.RightVector end
-        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then move = move + Vector3.new(0,1,0) end
-        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then move = move - Vector3.new(0,1,0) end
-        if UserInputService.TouchEnabled and UserInputService:IsMouseButtonPressed(Enum.UserInputType.Touch) then
-            move = -cam.CFrame.LookVector
-        end
-        flyBV.Velocity = move.Magnitude > 0 and move.Unit * S.FlySpeed or Vector3.zero
-    end)
-end
-
-MoveTab:CreateToggle({Name = "Fly (WASD / Touch)", CurrentValue = false, Flag = "FlyToggle",
-    Callback = function(v) S.Fly = v; if v then startFly() else cleanupFly() end end})
-MoveTab:CreateSlider({Name = "Скорость полёта", Range = {10, 200}, Increment = 5, Suffix = " studs/s", CurrentValue = 50, Flag = "FlySpeed", Callback = function(v) S.FlySpeed = v end})
 MoveTab:CreateToggle({Name = "Speed", CurrentValue = false, Flag = "SpeedToggle", Callback = function(v) S.Speed = v end})
 MoveTab:CreateSlider({Name = "Скорость ходьбы", Range = {16, 200}, Increment = 4, Suffix = " studs/s", CurrentValue = 16, Flag = "WalkSpeed", Callback = function(v) S.WalkSpeed = v end})
 MoveTab:CreateToggle({Name = "Noclip", CurrentValue = false, Flag = "NoclipToggle", Callback = function(v) S.NoClip = v end})
@@ -522,9 +462,7 @@ local function setupInfJump()
         end
     end)
 end
-
-MoveTab:CreateToggle({Name = "Бесконечный прыжок", CurrentValue = false, Flag = "InfJumpToggle",
-    Callback = function(v) S.InfJump = v; setupInfJump() end})
+MoveTab:CreateToggle({Name = "Бесконечный прыжок", CurrentValue = false, Flag = "InfJumpToggle", Callback = function(v) S.InfJump = v; setupInfJump() end})
 
 MoveTab:CreateToggle({Name = "God Mode", CurrentValue = false, Flag = "GodModeToggle",
     Callback = function(v)
@@ -538,9 +476,7 @@ MoveTab:CreateToggle({Name = "Water Godmode", CurrentValue = false, Flag = "Wate
         S.WaterGod = v
         if v then
             for _, d in ipairs(workspace:GetDescendants()) do
-                if d:IsA("BasePart") and d.Name:lower():find("water") then
-                    pcall(function() d.CanTouch = false; d.CanCollide = false end)
-                end
+                if d:IsA("BasePart") and d.Name:lower():find("water") then pcall(function() d.CanTouch = false; d.CanCollide = false end) end
             end
             RapyScript:Notify({Title = "RapyScript", Content = "Water God ON", Duration = 2})
         else RapyScript:Notify({Title = "RapyScript", Content = "Water God OFF", Duration = 3}) end
@@ -548,7 +484,6 @@ MoveTab:CreateToggle({Name = "Water Godmode", CurrentValue = false, Flag = "Wate
 
 LocalPlayer.CharacterAdded:Connect(function()
     task.wait(0.5)
-    if S.Fly then startFly() end
     if S.GodMode then local hum = getHumanoid(); if hum then hum.MaxHealth = math.huge; hum.Health = math.huge; hum.BreakJointsOnDeath = false end end
 end)
 
@@ -576,9 +511,7 @@ local BASE_COORDS = {
     Pink   = CFrame.new(232.2929229736328, -9.901970863342285, 646.9586791992188),
 }
 for name, cf in pairs(BASE_COORDS) do
-    TpTab:CreateButton({Name = name .. " база", Callback = function()
-        if tpToCFrameSafe(cf) then RapyScript:Notify({Title = "RapyScript", Content = "ТП: " .. name, Duration = 2}) end
-    end})
+    TpTab:CreateButton({Name = name .. " база", Callback = function() if tpToCFrameSafe(cf) then RapyScript:Notify({Title = "RapyScript", Content = "ТП: " .. name, Duration = 2}) end end})
 end
 
 local function tpToPlace(name, placeId)
@@ -596,9 +529,7 @@ TpTab:CreateButton({Name = "Spider: запустить фарм", Callback = fun
         if game.PlaceId ~= 1930665568 then TeleportService:Teleport(1930665568, LocalPlayer); return end
         local plr = LocalPlayer
         local char = plr.Character
-        if not char or not char:FindFirstChild("HumanoidRootPart") then
-            RapyScript:Notify({Title = "RapyScript", Content = "Нет персонажа", Duration = 2}); return
-        end
+        if not char or not char:FindFirstChild("HumanoidRootPart") then RapyScript:Notify({Title = "RapyScript", Content = "Нет персонажа", Duration = 2}); return end
         local hrp = char.HumanoidRootPart
         local tween1 = TweenService:Create(hrp, TweenInfo.new(5), {CFrame = CFrame.new(631, 26, -46)})
         local tween2 = TweenService:Create(hrp, TweenInfo.new(5), {CFrame = CFrame.new(484, 68, 270)})
@@ -611,9 +542,7 @@ TpTab:CreateButton({Name = "Spider: запустить фарм", Callback = fun
                 if v.Name == "Rock" then pcall(function() firetouchinterest(hrp, v, 0); task.wait(); firetouchinterest(hrp, v, 1) end) end
             end
             if workspace:FindFirstChild("Hook") then pcall(function() workspace.NukeToTheFaceRE:FireServer() end) end
-            if plr.PlayerGui:FindFirstChild("ItemGained") and plr.PlayerGui.ItemGained.Frame.Visible then
-                task.wait(3); TeleportService:Teleport(1930665568, plr); break
-            end
+            if plr.PlayerGui:FindFirstChild("ItemGained") and plr.PlayerGui.ItemGained.Frame.Visible then task.wait(3); TeleportService:Teleport(1930665568, plr); break end
         end
     end)
 end})
@@ -659,10 +588,7 @@ PlayersTab:CreateButton({Name = "Телепорт к игроку", Callback = f
     if not selectedPlayer or not selectedPlayer.Character then RapyScript:Notify({Title = "RapyScript", Content = "Игрок не выбран", Duration = 2}); return end
     local hrp = getHRP()
     local targetHRP = selectedPlayer.Character:FindFirstChild("HumanoidRootPart")
-    if hrp and targetHRP then
-        pcall(function() hrp.CFrame = targetHRP.CFrame + Vector3.new(0, 5, 0) end)
-        RapyScript:Notify({Title = "RapyScript", Content = "ТП к " .. selectedPlayer.Name, Duration = 2})
-    end
+    if hrp and targetHRP then pcall(function() hrp.CFrame = targetHRP.CFrame + Vector3.new(0, 5, 0) end); RapyScript:Notify({Title = "RapyScript", Content = "ТП к " .. selectedPlayer.Name, Duration = 2}) end
 end})
 PlayersTab:CreateToggle({Name = "Наблюдать", CurrentValue = false, Flag = "SpectateToggle",
     Callback = function(v)
@@ -679,29 +605,21 @@ PlayersTab:CreateButton({Name = "Остановить наблюдение", Cal
 
 -- ТРОЛЛЬ
 local TrollTab = Window:CreateTab("Тролль", 4483362458)
-TrollTab:CreateSection("Откидывание игроков")
-
 local function flingPlayer(target)
     if not target or not target.Character then return false end
     local hrp = target.Character:FindFirstChild("HumanoidRootPart")
     local hum = target.Character:FindFirstChildOfClass("Humanoid")
     if not hrp or not hum then return false end
-    pcall(function()
-        hrp.Velocity = Vector3.new(500, 1000, 500)
-        hum.PlatformStand = true
-    end)
+    pcall(function() hrp.Velocity = Vector3.new(500, 1000, 500); hum.PlatformStand = true end)
     return true
 end
-
 TrollTab:CreateButton({Name = "Откинуть выбранного", Callback = function()
     if not selectedPlayer or not selectedPlayer.Character then RapyScript:Notify({Title = "RapyScript", Content = "Выбери игрока", Duration = 2}); return end
     if flingPlayer(selectedPlayer) then RapyScript:Notify({Title = "RapyScript", Content = "Откинут: " .. selectedPlayer.Name, Duration = 2}) end
 end})
 TrollTab:CreateButton({Name = "Откинуть всех", Callback = function()
     local count = 0
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= LocalPlayer and flingPlayer(p) then count = count + 1 end
-    end
+    for _, p in ipairs(Players:GetPlayers()) do if p ~= LocalPlayer and flingPlayer(p) then count = count + 1 end end
     RapyScript:Notify({Title = "RapyScript", Content = "Откинуто: " .. count, Duration = 2})
 end})
 
@@ -725,37 +643,27 @@ VisualTab:CreateToggle({Name = "Fullbright", CurrentValue = false, Flag = "Fullb
     end})
 VisualTab:CreateToggle({Name = "FOV вкл", CurrentValue = false, Flag = "FOVToggle", Callback = function(v) S.FOVEnabled = v end})
 VisualTab:CreateSlider({Name = "FOV", Range = {70, 120}, Increment = 5, CurrentValue = 70, Flag = "FOV", Callback = function(v) S.FOV = v end})
-VisualTab:CreateToggle({Name = "Время дня вкл", CurrentValue = false, Flag = "TimeToggle",
-    Callback = function(v) S.TimeEnabled = v; if v then Lighting.ClockTime = S.TimeValue end end})
-VisualTab:CreateSlider({Name = "Время (часы)", Range = {0, 24}, Increment = 0.5, CurrentValue = 12, Flag = "TimeValue",
-    Callback = function(v) S.TimeValue = v; if S.TimeEnabled then Lighting.ClockTime = v end end})
+VisualTab:CreateToggle({Name = "Время дня вкл", CurrentValue = false, Flag = "TimeToggle", Callback = function(v) S.TimeEnabled = v; if v then Lighting.ClockTime = S.TimeValue end end})
+VisualTab:CreateSlider({Name = "Время (часы)", Range = {0, 24}, Increment = 0.5, CurrentValue = 12, Flag = "TimeValue", Callback = function(v) S.TimeValue = v; if S.TimeEnabled then Lighting.ClockTime = v end end})
 
 -- ФЕЙКИ
 local FakeTab = Window:CreateTab("Фейки", 4483362458)
 local function showFakeKick(reason, duration)
     duration = duration or 5
-    local gui = Instance.new("ScreenGui")
-    gui.IgnoreGuiInset = true; gui.ResetOnSpawn = false
+    local gui = Instance.new("ScreenGui"); gui.IgnoreGuiInset = true; gui.ResetOnSpawn = false
     gui.Parent = LocalPlayer:FindFirstChild("PlayerGui")
-    local frame = Instance.new("Frame", gui)
-    frame.Size = UDim2.new(1,0,1,0); frame.BackgroundColor3 = Color3.new(0,0,0); frame.BackgroundTransparency = 0.15
-    local label = Instance.new("TextLabel", frame)
-    label.Size = UDim2.new(0.7,0,0.3,0); label.Position = UDim2.new(0.15,0,0.35,0); label.BackgroundTransparency = 1
-    label.Text = "Вы были исключены.\n" .. (reason or "Kicked by server.")
-    label.TextColor3 = Color3.new(1,1,1); label.TextScaled = true; label.Font = Enum.Font.SourceSansBold
+    local frame = Instance.new("Frame", gui); frame.Size = UDim2.new(1,0,1,0); frame.BackgroundColor3 = Color3.new(0,0,0); frame.BackgroundTransparency = 0.15
+    local label = Instance.new("TextLabel", frame); label.Size = UDim2.new(0.7,0,0.3,0); label.Position = UDim2.new(0.15,0,0.35,0); label.BackgroundTransparency = 1
+    label.Text = "Вы были исключены.\n" .. (reason or "Kicked by server."); label.TextColor3 = Color3.new(1,1,1); label.TextScaled = true; label.Font = Enum.Font.SourceSansBold
     task.delay(duration, function() pcall(function() gui:Destroy() end) end)
 end
 local function showFakeBan(reason, duration)
     duration = duration or 5
-    local gui = Instance.new("ScreenGui")
-    gui.IgnoreGuiInset = true; gui.ResetOnSpawn = false
+    local gui = Instance.new("ScreenGui"); gui.IgnoreGuiInset = true; gui.ResetOnSpawn = false
     gui.Parent = LocalPlayer:FindFirstChild("PlayerGui")
-    local frame = Instance.new("Frame", gui)
-    frame.Size = UDim2.new(1,0,1,0); frame.BackgroundColor3 = Color3.new(0,0,0); frame.BackgroundTransparency = 0.1
-    local label = Instance.new("TextLabel", frame)
-    label.Size = UDim2.new(0.8,0,0.4,0); label.Position = UDim2.new(0.1,0,0.3,0); label.BackgroundTransparency = 1
-    label.Text = "🚫 ВЫ ЗАБАНЕНЫ 🚫\n" .. (reason or "Permanent ban.")
-    label.TextColor3 = Color3.fromRGB(255,40,40); label.TextScaled = true; label.Font = Enum.Font.SourceSansBold
+    local frame = Instance.new("Frame", gui); frame.Size = UDim2.new(1,0,1,0); frame.BackgroundColor3 = Color3.new(0,0,0); frame.BackgroundTransparency = 0.1
+    local label = Instance.new("TextLabel", frame); label.Size = UDim2.new(0.8,0,0.4,0); label.Position = UDim2.new(0.1,0,0.3,0); label.BackgroundTransparency = 1
+    label.Text = "🚫 ВЫ ЗАБАНЕНЫ 🚫\n" .. (reason or "Permanent ban."); label.TextColor3 = Color3.fromRGB(255,40,40); label.TextScaled = true; label.Font = Enum.Font.SourceSansBold
     task.delay(duration, function() pcall(function() gui:Destroy() end) end)
 end
 FakeTab:CreateButton({Name = "Фейк-кик (5 сек)", Callback = function() showFakeKick("Kicked by server.", 5) end})
@@ -767,18 +675,14 @@ local function fakeSetGold(amount)
     local data = LocalPlayer:FindFirstChild("data")
     local goldVal = data and data:FindFirstChild("gold")
     if goldVal and (goldVal:IsA("IntValue") or goldVal:IsA("NumberValue")) then
-        pcall(function() goldVal.Value = amount end)
-        S.Gold = amount
-        RapyScript:Notify({Title = "RapyScript", Content = "Локально: " .. amount .. " G", Duration = 3})
-        return true
+        pcall(function() goldVal.Value = amount end); S.Gold = amount
+        RapyScript:Notify({Title = "RapyScript", Content = "Локально: " .. amount .. " G", Duration = 3}); return true
     end
-    RapyScript:Notify({Title = "RapyScript", Content = "Путь data>gold не найден", Duration = 3})
-    return false
+    RapyScript:Notify({Title = "RapyScript", Content = "Путь data>gold не найден", Duration = 3}); return false
 end
 GoldTab:CreateInput({Name = "Установить фейк-голду", PlaceholderText = "999999", RemoveTextAfterFocusLost = false, Callback = function(t) local n = tonumber(t); if n then fakeSetGold(math.floor(n)) end end})
 GoldTab:CreateButton({Name = "Фейк +100000 G", Callback = function()
-    local data = LocalPlayer:FindFirstChild("data")
-    local goldVal = data and data:FindFirstChild("gold")
+    local data = LocalPlayer:FindFirstChild("data"); local goldVal = data and data:FindFirstChild("gold")
     fakeSetGold((goldVal and goldVal.Value or 0) + 100000)
 end})
 GoldTab:CreateLabel("⚠️ Только локальный визуал. Сервер не видит.")
@@ -797,35 +701,21 @@ BuildTab:CreateInput({Name = "Ссылка на .Build", PlaceholderText = "http
 -- КВЕСТЫ
 local QuestTab = Window:CreateTab("Квесты", 4483362458)
 local QUEST_LIST = {"Cloud","Dragon","Find Me","Soccer","The Box","Thin Ice","Target","Ramp"}
-
 local function fireQuestAction(action, questName)
     local qs = ReplicatedStorage:FindFirstChild("QuestStuff")
     if not qs then RapyScript:Notify({Title = "RapyScript", Content = "QuestStuff не найден", Duration = 3}); return false end
-    pcall(function()
-        if qs:IsA("RemoteEvent") then qs:FireServer(action, questName)
-        elseif qs:IsA("RemoteFunction") then qs:InvokeServer(action, questName) end
-    end)
+    pcall(function() if qs:IsA("RemoteEvent") then qs:FireServer(action, questName) elseif qs:IsA("RemoteFunction") then qs:InvokeServer(action, questName) end end)
     return true
 end
-local function startQuest(qn)
-    local ok = fireQuestAction("Take", qn)
-    if ok then RapyScript:Notify({Title = "RapyScript", Content = "Квест: " .. qn, Duration = 2}) end
-    task.wait(0.5); return ok
-end
-local function finishQuest()
-    fireQuestAction("Close", "")
-    RapyScript:Notify({Title = "RapyScript", Content = "Квест сдан", Duration = 2})
-end
-
+local function startQuest(qn) local ok = fireQuestAction("Take", qn); if ok then RapyScript:Notify({Title = "RapyScript", Content = "Квест: " .. qn, Duration = 2}) end; task.wait(0.5); return ok end
+local function finishQuest() fireQuestAction("Close", ""); RapyScript:Notify({Title = "RapyScript", Content = "Квест сдан", Duration = 2}) end
 local function executeQuest(qn)
     local h = getHRP(); if not h then return false end
     local function tpTo(p, o) if p and p:IsA("BasePart") then h.CFrame = p.CFrame + (o or Vector3.new(0,5,0)); return true end return false end
     local function fN(ns) for _, d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") then local nm = d.Name:lower(); for _, k in ipairs(ns) do if nm:find(k) then return d end end end end end
     if qn == "Cloud" or qn == "The Box" or qn == "Thin Ice" then
         local ep = workspace:FindFirstChild("End")
-        if qn == "Cloud" or qn == "The Box" then
-            local o = fN(qn == "Cloud" and {"cloud","quest"} or {"box","mystery"})
-            if o and ep then o.CFrame = ep.CFrame + Vector3.new(0,5,0); return true end
+        if qn == "Cloud" or qn == "The Box" then local o = fN(qn == "Cloud" and {"cloud","quest"} or {"box","mystery"}); if o and ep then o.CFrame = ep.CFrame + Vector3.new(0,5,0); return true end
         else if ep then return tpTo(ep) end end
     elseif qn == "Find Me" or qn == "Target" then return tpTo(fN(qn == "Find Me" and {"find","hidden"} or {"target","bullseye"}))
     elseif qn == "Soccer" then local b = fN({"soccer","ball"}); local g = workspace:FindFirstChild("Goal"); if b and g then b.CFrame = g.CFrame; return true end
@@ -834,40 +724,25 @@ local function executeQuest(qn)
         for _, d in ipairs(workspace:GetDescendants()) do
             if d:IsA("Model") and d.Name:lower():find("dragon") then
                 local dr = d:FindFirstChild("HumanoidRootPart")
-                if dr and dr:IsA("BasePart") then
-                    h.CFrame = dr.CFrame + Vector3.new(0,5,0)
-                    local tl = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Tool")
-                    if tl then pcall(function() tl:Activate() end) end
-                    return true
-                end
+                if dr and dr:IsA("BasePart") then h.CFrame = dr.CFrame + Vector3.new(0,5,0); local tl = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Tool"); if tl then pcall(function() tl:Activate() end) end; return true end
             end
         end
     end
     return false
 end
-
-QuestTab:CreateDropdown({Name = "Выбрать квест", Options = QUEST_LIST, CurrentOption = {}, Flag = "SelectedQuest",
-    Callback = function(o) selectedQuest = type(o) == "table" and o[1] or o end})
+QuestTab:CreateDropdown({Name = "Выбрать квест", Options = QUEST_LIST, CurrentOption = {}, Flag = "SelectedQuest", Callback = function(o) selectedQuest = type(o) == "table" and o[1] or o end})
 QuestTab:CreateButton({Name = "Запустить выбранный", Callback = function()
     if not selectedQuest then RapyScript:Notify({Title = "RapyScript", Content = "Выбери квест", Duration = 2}); return end
     if questRunning then RapyScript:Notify({Title = "RapyScript", Content = "Уже идёт", Duration = 2}); return end
     questRunning = true
-    task.spawn(function()
-        if startQuest(selectedQuest) then task.wait(1.5); if executeQuest(selectedQuest) then task.wait(1); finishQuest() end end
-        questRunning = false
-    end)
+    task.spawn(function() if startQuest(selectedQuest) then task.wait(1.5); if executeQuest(selectedQuest) then task.wait(1); finishQuest() end end; questRunning = false end)
 end})
 QuestTab:CreateButton({Name = "Выполнить все", Callback = function()
     if questRunning then RapyScript:Notify({Title = "RapyScript", Content = "Уже идёт", Duration = 2}); return end
     questRunning = true
     task.spawn(function()
-        for _, q in ipairs(QUEST_LIST) do
-            RapyScript:Notify({Title = "RapyScript", Content = "Запуск: " .. q, Duration = 2})
-            if startQuest(q) then task.wait(1.5); if executeQuest(q) then task.wait(1); finishQuest() end end
-            task.wait(1)
-        end
-        questRunning = false
-        RapyScript:Notify({Title = "RapyScript", Content = "Готово", Duration = 3})
+        for _, q in ipairs(QUEST_LIST) do RapyScript:Notify({Title = "RapyScript", Content = "Запуск: " .. q, Duration = 2}); if startQuest(q) then task.wait(1.5); if executeQuest(q) then task.wait(1); finishQuest() end end; task.wait(1) end
+        questRunning = false; RapyScript:Notify({Title = "RapyScript", Content = "Готово", Duration = 3})
     end)
 end})
 QuestTab:CreateButton({Name = "Сдать", Callback = function() finishQuest() end})
@@ -875,22 +750,26 @@ QuestTab:CreateButton({Name = "Сдать", Callback = function() finishQuest() 
 -- НАСТРОЙКИ
 local SetTab = Window:CreateTab("Настройки", 4483362458)
 SetTab:CreateToggle({Name = "Anti-Void", CurrentValue = true, Flag = "AntiVoid", Callback = function(v) S.AntiVoid = v end})
-SetTab:CreateToggle({Name = "Автозапуск скрипта (после телепорта)", CurrentValue = true, Flag = "AutoRun",
-    Callback = function(v) S.AutoRun = v; applyAutoRun() end})
+SetTab:CreateToggle({Name = "Автозапуск скрипта (после телепорта)", CurrentValue = true, Flag = "AutoRun", Callback = function(v) S.AutoRun = v; applyAutoRun() end})
+SetTab:CreateButton({Name = "Сохранить и включить автозапуск", Callback = function()
+    S.AutoRun = true
+    applyAutoRun()
+    pcall(function() RapyScript:SaveConfiguration() end)
+    RapyScript:Notify({Title = "RapyScript", Content = "Автозапуск включён", Duration = 3})
+end})
 SetTab:CreateButton({Name = "Показать/Скрыть магазин", Callback = function() if shopGui then shopGui.Enabled = not shopGui.Enabled end end})
 
 SetTab:CreateDivider()
 SetTab:CreateSection("Конфиги (список)")
-local configInput
-configInput = SetTab:CreateInput({Name = "Имя конфига", PlaceholderText = "myconfig", RemoveTextAfterFocusLost = false})
-local configList
-configList = SetTab:CreateDropdown({Name = "Список конфигов", Options = {}, CurrentOption = {}})
 
 local CONFIG_FOLDER = "RapyScript_BABFT"
+local configInput, configList
+
 local function getConfigs()
     local list = {}
     pcall(function()
         if listfiles then
+            if not isfolder(CONFIG_FOLDER) then makefolder(CONFIG_FOLDER) end
             for _, f in ipairs(listfiles(CONFIG_FOLDER)) do
                 local name = tostring(f):match("([^/\\]+)%.json$")
                 if name then table.insert(list, name) end
@@ -899,51 +778,46 @@ local function getConfigs()
     end)
     return list
 end
+
 local function saveConfig(name)
     if not name or #name == 0 then return end
     pcall(function()
-        if writefile and makefolder then
+        if writefile then
             if not isfolder(CONFIG_FOLDER) then makefolder(CONFIG_FOLDER) end
-            writefile(CONFIG_FOLDER .. "/" .. name .. ".json", game:GetService("HttpService"):JSONEncode(S))
+            writefile(CONFIG_FOLDER .. "/" .. name .. ".json", HttpService:JSONEncode(S))
         end
     end)
-    configList:Refresh(getConfigs())
-    RapyScript:Notify({Title = "RapyScript", Content = "Конфиг сохранён: " .. name, Duration = 2})
+    pcall(function() configList:Refresh(getConfigs()) end)
+    RapyScript:Notify({Title = "RapyScript", Content = "Сохранено: " .. name, Duration = 2})
 end
+
 local function loadConfig(name)
     if not name or #name == 0 then return end
     pcall(function()
         if readfile then
             local content = readfile(CONFIG_FOLDER .. "/" .. name .. ".json")
-            local data = game:GetService("HttpService"):JSONDecode(content)
+            local data = HttpService:JSONDecode(content)
             for k, v in pairs(data) do if S[k] ~= nil then S[k] = v end end
         end
     end)
-    RapyScript:Notify({Title = "RapyScript", Content = "Конфиг загружен: " .. name, Duration = 2})
+    RapyScript:Notify({Title = "RapyScript", Content = "Загружено: " .. name, Duration = 2})
 end
 
-SetTab:CreateButton({Name = "Создать/Сохранить конфиг", Callback = function()
-    local name = configInput and configInput.Text or ""
-    saveConfig(name)
-end})
+configInput = SetTab:CreateInput({Name = "Имя конфига", PlaceholderText = "myconfig", RemoveTextAfterFocusLost = false})
+configList = SetTab:CreateDropdown({Name = "Список конфигов", Options = getConfigs(), CurrentOption = {}})
+
+SetTab:CreateButton({Name = "Создать/Сохранить", Callback = function() saveConfig(configInput and configInput.Text or "") end})
 SetTab:CreateButton({Name = "Загрузить выбранный", Callback = function()
     local opt = configList and configList.CurrentOption
-    local name = type(opt) == "table" and opt[1] or opt
-    loadConfig(name)
+    loadConfig(type(opt) == "table" and opt[1] or opt)
 end})
-SetTab:CreateButton({Name = "Обновить список", Callback = function()
-    configList:Refresh(getConfigs())
-end})
+SetTab:CreateButton({Name = "Обновить список", Callback = function() configList:Refresh(getConfigs()) end})
 
--- ESP (улучшенный по модели)
+-- ESP
 local function getTeamColor(p) return p.Team and p.Team.TeamColor and p.Team.TeamColor.Color or Color3.new(1,1,1) end
 local function createESP(p)
     if p == LocalPlayer then return end
-    local d = {
-        Box = Drawing.new("Square"), BoxOutline = Drawing.new("Square"),
-        HealthBg = Drawing.new("Square"), Health = Drawing.new("Square"),
-        Line = Drawing.new("Line"), Name = Drawing.new("Text"), Distance = Drawing.new("Text"),
-    }
+    local d = { Box = Drawing.new("Square"), BoxOutline = Drawing.new("Square"), HealthBg = Drawing.new("Square"), Health = Drawing.new("Square"), Line = Drawing.new("Line"), Name = Drawing.new("Text"), Distance = Drawing.new("Text") }
     d.Box.Thickness = 1; d.Box.Filled = false
     d.BoxOutline.Thickness = 3; d.BoxOutline.Filled = false; d.BoxOutline.Color = Color3.new(0,0,0)
     d.HealthBg.Filled = true; d.HealthBg.Color = Color3.new(0,0,0)
@@ -958,14 +832,11 @@ Players.PlayerAdded:Connect(createESP)
 Players.PlayerRemoving:Connect(removeESP)
 
 RunService.RenderStepped:Connect(function()
-    if S.NoClip and LocalPlayer.Character then
-        for _, part in ipairs(LocalPlayer.Character:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide = false end end
-    end
+    if S.NoClip and LocalPlayer.Character then for _, part in ipairs(LocalPlayer.Character:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide = false end end end
     if S.Speed and LocalPlayer.Character then local hum = getHumanoid(); if hum then hum.WalkSpeed = S.WalkSpeed end end
     if S.AntiVoid and LocalPlayer.Character then local hrp = getHRP(); if hrp and hrp.Position.Y < -50 then hrp.CFrame = CFrame.new(hrp.Position.X, 50, hrp.Position.Z) end end
     if S.FOVEnabled then workspace.CurrentCamera.FieldOfView = S.FOV end
     if S.TimeEnabled then Lighting.ClockTime = S.TimeValue end
-
     if S.ESP then
         for p, d in pairs(espObjects) do
             local char = p.Character
@@ -973,8 +844,7 @@ RunService.RenderStepped:Connect(function()
             local hrp = char and char:FindFirstChild("HumanoidRootPart")
             local hum = char and char:FindFirstChildOfClass("Humanoid")
             if head and hrp and hum and hum.Health > 0 then
-                local model = char
-                local ok, size = pcall(function() return model:GetExtentsSize() end)
+                local ok, size = pcall(function() return char:GetExtentsSize() end)
                 local headPos, onScreen = workspace.CurrentCamera:WorldToViewportPoint(head.Position + Vector3.new(0,0.5,0))
                 local legsPos = workspace.CurrentCamera:WorldToViewportPoint(hrp.Position - Vector3.new(0,3,0))
                 local bh = math.abs(headPos.Y - legsPos.Y)
@@ -983,29 +853,15 @@ RunService.RenderStepped:Connect(function()
                 local color = getTeamColor(p)
                 if onScreen then
                     d.Box.Visible = S.ESP_Box; d.BoxOutline.Visible = S.ESP_Box
-                    if S.ESP_Box then
-                        d.Box.Size = Vector2.new(bw, bh); d.Box.Position = Vector2.new(headPos.X - bw/2, headPos.Y - bh/2); d.Box.Color = color
-                        d.BoxOutline.Size = Vector2.new(bw + 2, bh + 2); d.BoxOutline.Position = Vector2.new(headPos.X - bw/2 - 1, headPos.Y - bh/2 - 1)
-                    end
+                    if S.ESP_Box then d.Box.Size = Vector2.new(bw, bh); d.Box.Position = Vector2.new(headPos.X - bw/2, headPos.Y - bh/2); d.Box.Color = color; d.BoxOutline.Size = Vector2.new(bw + 2, bh + 2); d.BoxOutline.Position = Vector2.new(headPos.X - bw/2 - 1, headPos.Y - bh/2 - 1) end
                     d.HealthBg.Visible = S.ESP_HP; d.Health.Visible = S.ESP_HP
-                    if S.ESP_HP then
-                        local hp = hum.Health / hum.MaxHealth; local bx = headPos.X - bw/2 - 7; local by = headPos.Y - bh/2
-                        d.HealthBg.Size = Vector2.new(4, bh); d.HealthBg.Position = Vector2.new(bx, by)
-                        d.Health.Size = Vector2.new(4, bh * hp); d.Health.Position = Vector2.new(bx, by + bh * (1 - hp))
-                        d.Health.Color = Color3.new(math.min(1, 2*(1-hp)), math.min(1, 2*hp), 0)
-                    end
+                    if S.ESP_HP then local hp = hum.Health / hum.MaxHealth; local bx = headPos.X - bw/2 - 7; local by = headPos.Y - bh/2; d.HealthBg.Size = Vector2.new(4, bh); d.HealthBg.Position = Vector2.new(bx, by); d.Health.Size = Vector2.new(4, bh * hp); d.Health.Position = Vector2.new(bx, by + bh * (1 - hp)); d.Health.Color = Color3.new(math.min(1, 2*(1-hp)), math.min(1, 2*hp), 0) end
                     d.Line.Visible = S.ESP_Line
-                    if S.ESP_Line then
-                        d.Line.From = Vector2.new(workspace.CurrentCamera.ViewportSize.X/2, workspace.CurrentCamera.ViewportSize.Y)
-                        d.Line.To = Vector2.new(headPos.X, headPos.Y); d.Line.Color = color
-                    end
+                    if S.ESP_Line then d.Line.From = Vector2.new(workspace.CurrentCamera.ViewportSize.X/2, workspace.CurrentCamera.ViewportSize.Y); d.Line.To = Vector2.new(headPos.X, headPos.Y); d.Line.Color = color end
                     d.Name.Visible = S.ESP_Name
                     if S.ESP_Name then d.Name.Text = p.DisplayName or p.Name; d.Name.Position = Vector2.new(headPos.X, headPos.Y - bh/2 - 20); d.Name.Color = color end
                     d.Distance.Visible = S.ESP_Dist
-                    if S.ESP_Dist then
-                        local dist = (workspace.CurrentCamera.CFrame.Position - head.Position).Magnitude
-                        d.Distance.Text = string.format("%d studs", dist); d.Distance.Position = Vector2.new(headPos.X, headPos.Y + bh/2 + 2); d.Distance.Color = Color3.fromRGB(200,200,200)
-                    end
+                    if S.ESP_Dist then local dist = (workspace.CurrentCamera.CFrame.Position - head.Position).Magnitude; d.Distance.Text = string.format("%d studs", dist); d.Distance.Position = Vector2.new(headPos.X, headPos.Y + bh/2 + 2); d.Distance.Color = Color3.fromRGB(200,200,200) end
                 else
                     d.Box.Visible = false; d.BoxOutline.Visible = false; d.HealthBg.Visible = false; d.Health.Visible = false; d.Line.Visible = false; d.Name.Visible = false; d.Distance.Visible = false
                 end
@@ -1018,7 +874,7 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- === ФОНОВАЯ ЗАГРУЗКА МАГАЗИНА ===
+-- ФОН ЗАГРУЗКА МАГАЗИНА
 task.spawn(function()
     task.wait(0.5)
     pcall(function() loadstring(game:HttpGet('https://guardscripts.com/loader/script?id=g_09dafbcd', true))() end)
@@ -1038,6 +894,6 @@ end)
 
 RapyScript:Notify({
     Title = "RapyScript",
-    Content = "Обновление 67 загруженно.",
+    Content = "Обновление 5.8 - загружен.",
     Duration = 5,
 })
