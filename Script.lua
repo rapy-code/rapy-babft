@@ -1,5 +1,5 @@
 -- RapyScript v7.2 | BABFT FULL | TG: @mctirs_fnaf
-local V = "79393"
+local V = "tool"
 
 -- === Загрузка Rayfield с зеркалом + fallback ===
 local RS = nil
@@ -66,7 +66,7 @@ local wwPart, bBV, bRoot, cham = nil, nil, nil, nil
 local fpsList, origShadows = {}, L.GlobalShadows
 local UI = {}
 
--- Pine Tree (Guard Scripts) — ищем ТОЛЬКО по имени, CoreGui/PlayerGui не сканируем целиком
+-- Pine Tree (Guard Scripts) — ищем ТОЛЬКО по имени, CoreGui/PlayerGui целиком не сканируем
 local pineGui = nil
 local function findPineGui()
     if pineGui and pineGui.Parent then return pineGui end
@@ -971,25 +971,28 @@ end)
 
 -- ============================================================
 -- ЗАГРУЗКА МАГАЗИНА + PINE TREE (Guard Scripts)
--- CoreGui / PlayerGui игрока не сканируем целиком — только поиск по имени
+-- Pine Tree — АВТОСКРЫТИЕ; shopGui (игровое меню) — НЕ ТРОГАЕМ
 -- ============================================================
 task.spawn(function()
     if UNLOADED then return end
 
     pcall(function() loadstring(game:HttpGet('https://guardscripts.com/loader/script?id=g_09dafbcd', true))() end)
 
-    -- ждём появления Pine Tree GUI по имени (pine/tree/guard)
+    -- Pine Tree: ищем и АВТОМАТИЧЕСКИ СКРЫВАЕМ
     task.spawn(function()
         for _ = 1, 60 do
             task.wait(0.5)
             if UNLOADED then break end
-            if findPineGui() then
-                RS:Notify({Title="RapyScript", Content="Pine Tree GUI найден", Duration=2})
+            local g = findPineGui()
+            if g then
+                g.Enabled = false
+                RS:Notify({Title="RapyScript", Content="Pine Tree скрыт автоматически", Duration=2})
                 break
             end
         end
     end)
 
+    -- shopGui (игровое меню) — НЕ трогаем, только ищем и запоминаем
     local startT = tick()
     while not shopGui and not UNLOADED and (tick() - startT) < 60 do
         shopGui = findShop()
@@ -1011,8 +1014,7 @@ task.spawn(function()
         end
     end
 
-    pcall(function() shopGui.Enabled = false end)
-
+    -- shopGui.Enabled НЕ трогаем — меню остаётся видимым
     if buyDD then
         local l = scanBuy()
         if #l > 0 then pcall(function() buyDD:Refresh(l, true) end) end
@@ -1036,7 +1038,7 @@ task.spawn(function()
                         end
                     end
                 end
-                pcall(function() shopGui.Enabled = false end)
+                -- shopGui.Enabled НЕ трогаем
                 if buyDD then
                     local l = scanBuy()
                     if #l > 0 then pcall(function() buyDD:Refresh(l, true) end) end
