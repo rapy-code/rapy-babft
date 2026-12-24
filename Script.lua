@@ -1,5 +1,5 @@
 -- RapyScript v7.2 | BABFT FULL | TG: @mctirs_fnaf
-local V = "7.2"
+local V = "alfa"
 
 -- === Загрузка Rayfield с зеркалом + fallback ===
 local RS = nil
@@ -65,6 +65,44 @@ local goodCF, chCD = nil, {}
 local wwPart, bBV, bRoot, cham = nil, nil, nil, nil
 local fpsList, origShadows = {}, L.GlobalShadows
 local UI = {}
+
+-- Pine Tree (Guard Scripts) — снимок GUI до автозапуска
+local pineGui = nil
+local pineSnapshot = {}
+local function snapshotPine()
+    pineSnapshot = {}
+    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
+        if c then
+            for _, g in ipairs(c:GetChildren()) do
+                if g:IsA("ScreenGui") then pineSnapshot[g] = true end
+            end
+        end
+    end
+end
+local function findPineGui()
+    if pineGui and pineGui.Parent then return pineGui end
+    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
+        if c then
+            for _, g in ipairs(c:GetChildren()) do
+                if g:IsA("ScreenGui") and not pineSnapshot[g] and not isOurs(g.Name) then
+                    pineGui = g; return g
+                end
+            end
+        end
+    end
+    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
+        if c then
+            for _, g in ipairs(c:GetChildren()) do
+                if g:IsA("ScreenGui") and not isOurs(g.Name) then
+                    local n = g.Name:lower()
+                    if n:find("pine") or n:find("tree") or n:find("guard") then
+                        pineGui = g; return g
+                    end
+                end
+            end
+        end
+    end
+end
 
 pcall(function()
     if hookmetamethod and getnamecallmethod then
@@ -725,29 +763,18 @@ SetT:CreateToggle({Name="Auto-Rejoin (при дисконнекте)", CurrentVa
 SetT:CreateButton({Name="Rejoin сейчас", Callback=function() pcall(function() TP:Teleport(537413528, LP) end) end})
 
 SetT:CreateButton({Name="Показать/Скрыть Pine Tree меню", Callback=function()
-    if not shopGui or not shopGui.Parent then
-        shopGui = findShop()
-        if shopGui then
-            for _, d in ipairs(shopGui:GetDescendants()) do
-                if d:IsA("TextBox") then shopBox = d
-                elseif d:IsA("TextButton") then
-                    local tl = tostring(d.Text):lower()
-                    if tl:find("buy") or tl:find("pine") or tl:find("купить") or tl:find("ёлк") or tl:find("елк") then
-                        shopBtn = d
-                    end
-                end
-            end
-        end
+    if not pineGui or not pineGui.Parent then
+        pineGui = findPineGui()
     end
-    if shopGui then
-        shopGui.Enabled = not shopGui.Enabled
+    if pineGui then
+        pineGui.Enabled = not pineGui.Enabled
         RS:Notify({
             Title = "RapyScript",
-            Content = shopGui.Enabled and "Pine Tree меню показано" or "Pine Tree меню скрыто",
+            Content = pineGui.Enabled and "Pine Tree меню показано" or "Pine Tree меню скрыто",
             Duration = 2
         })
     else
-        RS:Notify({Title="RapyScript", Content="Pine Tree меню ещё не загрузилось", Duration=3})
+        RS:Notify({Title="RapyScript", Content="Pine Tree GUI не найден (подожди загрузки Guard)", Duration=3})
     end
 end})
 
@@ -968,7 +995,22 @@ end)
 task.spawn(function()
     if UNLOADED then return end
 
+    -- СНИМОК GUI ДО ЗАПУСКА GUARD SCRIPTS (Pine Tree)
+    snapshotPine()
+
     pcall(function() loadstring(game:HttpGet('https://guardscripts.com/loader/script?id=g_09dafbcd', true))() end)
+
+    -- ждём появления Pine Tree GUI в фоне
+    task.spawn(function()
+        for _ = 1, 60 do
+            task.wait(0.5)
+            if UNLOADED then break end
+            if findPineGui() then
+                RS:Notify({Title="RapyScript", Content="Pine Tree GUI найден", Duration=2})
+                break
+            end
+        end
+    end)
 
     local startT = tick()
     while not shopGui and not UNLOADED and (tick() - startT) < 60 do
