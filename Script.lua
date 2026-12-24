@@ -1,9 +1,9 @@
 -- ============================================================
--- RapyScript | BABFT FULL v6.4
+-- RapyScript | BABFT FULL v6.5
 -- TG: @mctirs_fnaf
 -- ============================================================
 
-local SCRIPT_VERSION = "6.4"
+local SCRIPT_VERSION = "6.5"
 local RapyScript = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -223,11 +223,11 @@ local function readGold()
 end
 local function refreshGold() local g = readGold(); if g then S.Gold = g end end
 
+-- ВАЖНО: без ConfigurationSaving, чтобы не зависал экран загрузки
 local Window = RapyScript:CreateWindow({
     Name = "RapyScript",
     LoadingTitle = "RapyScript",
     LoadingSubtitle = "BABFT FULL v" .. SCRIPT_VERSION .. " | TG: @mctirs_fnaf",
-    ConfigurationSaving = { Enabled = false },
     KeySystem = false,
 })
 
@@ -432,7 +432,7 @@ end})
 FarmTab:CreateToggle({Name = "Скрывать UI (Backpack)", CurrentValue = false, Flag = "CandyHideUI", Callback = function(v) S.CandyHideUI = v; pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, not v) end) end})
 FarmTab:CreateToggle({Name = "Anti-AFK", CurrentValue = true, Flag = "AntiAFK", Callback = function(v) S.AntiAFK = v end})
 
--- МАГАЗИН
+-- МАГАЗИН (исправлена покупка ёлок)
 local ShopTab = Window:CreateTab("Магазин", 4483362458)
 local statusLabel  = ShopTab:CreateLabel("Статус: загрузка...")
 local priceLabel   = ShopTab:CreateLabel("Цена за 1 шт: " .. TREE_PRICE .. " " .. G)
@@ -440,15 +440,23 @@ local costLabel    = ShopTab:CreateLabel("Покупка: 1 шт × " .. TREE_PR
 local goldLabel    = ShopTab:CreateLabel("Голда: определяется...")
 local verdictLabel = ShopTab:CreateLabel("Вердикт: —")
 ShopTab:CreateInput({Name = "Сколько ёлок купить", PlaceholderText = "Например: 25", RemoveTextAfterFocusLost = false, Flag = "TreeQtyInput", Callback = function(text) local n = tonumber(text); if n and n >= 1 then S.TreeQty = math.floor(n) end end})
+
 local function syncQty()
     pcall(function()
-        for _, d in ipairs(CoreGui:GetDescendants()) do
-            if d:IsA("TextBox") and d.PlaceholderText == "Например: 25" then
-                local n = tonumber(d.Text); if n and n >= 1 then S.TreeQty = math.floor(n) end; break
+        for _, container in ipairs({ CoreGui, LocalPlayer:FindFirstChild("PlayerGui") }) do
+            if container then
+                for _, d in ipairs(container:GetDescendants()) do
+                    if d:IsA("TextBox") and d.PlaceholderText == "Например: 25" then
+                        local n = tonumber(d.Text)
+                        if n and n >= 1 then S.TreeQty = math.floor(n) end
+                        return
+                    end
+                end
             end
         end
     end)
 end
+
 local function updateShopUI()
     local need = S.TreeQty * TREE_PRICE
     pcall(function()
@@ -460,12 +468,14 @@ local function updateShopUI()
     end)
 end
 task.spawn(function() while not UNLOADED do task.wait(0.4); refreshGold(); updateShopUI() end end)
+
 ShopTab:CreateButton({Name = "Купить ёлки", Callback = function()
     syncQty(); refreshGold(); updateShopUI()
     local need = S.TreeQty * TREE_PRICE
     if S.Gold < need then RapyScript:Notify({Title = "RapyScript", Content = string.format("НЕ хватает ❌ Голда: %d / Нужно: %d", S.Gold, need), Duration = 4}); return end
     if not shopBuyBtn or not shopTextBox then RapyScript:Notify({Title = "RapyScript", Content = "Магазин ещё не готов", Duration = 3}); return end
-    pcall(function() shopTextBox.Text = tostring(S.TreeQty) end); task.wait(0.1)
+    pcall(function() shopTextBox.Text = tostring(S.TreeQty) end)
+    task.wait(0.1)
     local triggered = false
     if getconnections then
         local okc, conns = pcall(getconnections, shopBuyBtn.MouseButton1Click)
@@ -477,7 +487,10 @@ ShopTab:CreateButton({Name = "Купить ёлки", Callback = function()
         end
     end
     if not triggered then
-        if firesignal then pcall(firesignal, shopBuyBtn.MouseButton1Click) else pcall(function() shopBuyBtn.MouseButton1Click:Fire() end) end
+        pcall(function()
+            if firesignal then firesignal(shopBuyBtn.MouseButton1Click)
+            else shopBuyBtn.MouseButton1Click:Fire() end
+        end)
     end
     RapyScript:Notify({Title = "RapyScript", Content = string.format("Хватает ✅ Покупка: %d шт × %d = %d %s", S.TreeQty, TREE_PRICE, need, G), Duration = 3})
 end})
@@ -854,98 +867,13 @@ QuestTab:CreateButton({Name = "Выполнить все", Callback = function()
 end})
 QuestTab:CreateButton({Name = "Сдать", Callback = function() finishQuest() end})
 
--- НАСТРОЙКИ + КОНФИГИ
+-- НАСТРОЙКИ (без системы конфигов)
 local SetTab = Window:CreateTab("Настройки", 4483362458)
 SetTab:CreateToggle({Name = "Anti-Void", CurrentValue = true, Flag = "AntiVoid", Callback = function(v) S.AntiVoid = v end})
 SetTab:CreateToggle({Name = "Автозапуск (после телепорта)", CurrentValue = getgenv().RapyAutoRun, Flag = "AutoRun", Callback = function(v) setAutoRun(v) end})
 SetTab:CreateToggle({Name = "Auto-Rejoin (при дисконнекте)", CurrentValue = false, Flag = "AutoRejoinToggle", Callback = function(v) S.AutoRejoin = v end})
 SetTab:CreateButton({Name = "Rejoin сейчас", Callback = function() pcall(function() TeleportService:Teleport(537413528, LocalPlayer) end) end})
 SetTab:CreateButton({Name = "Показать/Скрыть магазин", Callback = function() if shopGui then shopGui.Enabled = not shopGui.Enabled end end})
-
-SetTab:CreateDivider()
-SetTab:CreateSection("Конфиги")
-local CONFIG_FOLDER = "RapyScript_BABFT"
-local CONFIG_FILE = CONFIG_FOLDER .. "/configs.json"
-local configInput, configList
-local Configs = {}
-
-local function loadConfigsFromFile()
-    Configs = {}
-    pcall(function()
-        if isfile and isfile(CONFIG_FILE) then
-            local data = HttpService:JSONDecode(readfile(CONFIG_FILE))
-            if type(data) == "table" then Configs = data end
-        end
-    end)
-end
-local function saveConfigsToFile()
-    local ok = pcall(function()
-        if not isfolder(CONFIG_FOLDER) then makefolder(CONFIG_FOLDER) end
-        writefile(CONFIG_FILE, HttpService:JSONEncode(Configs))
-    end)
-    if not ok then RapyScript:Notify({Title = "RapyScript", Content = "Ошибка записи (нет writefile/isfolder)", Duration = 3}) end
-end
-local function getConfigNames()
-    local list = {}
-    for k in pairs(Configs) do table.insert(list, k) end
-    table.sort(list)
-    return list
-end
-local function applyConfig(data)
-    for k, v in pairs(data) do
-        if S[k] ~= nil then
-            S[k] = v
-            if UI[k] and UI[k].Set then pcall(function() UI[k]:Set(v) end) end
-        end
-    end
-    pcall(function()
-        Lighting.Ambient = S.Fullbright and Color3.fromRGB(178,178,178) or Color3.fromRGB(0,0,0)
-        Lighting.OutdoorAmbient = S.Fullbright and Color3.fromRGB(178,178,178) or Color3.fromRGB(128,128,128)
-        Lighting.Brightness = S.Fullbright and 3 or 2
-        if S.FOVEnabled then workspace.CurrentCamera.FieldOfView = S.FOV end
-        if S.TimeEnabled then Lighting.ClockTime = S.TimeValue end
-        local hum = getHumanoid()
-        if hum then
-            if S.GodMode then hum.MaxHealth = math.huge; hum.Health = math.huge; hum.BreakJointsOnDeath = false end
-            hum.WalkSpeed = S.Speed and S.WalkSpeed or 16
-        end
-    end)
-end
-local function saveConfig(name)
-    if not name or #name == 0 then return end
-    Configs[name] = {}
-    for k, v in pairs(S) do Configs[name][k] = v end
-    saveConfigsToFile()
-    pcall(function() configList:Refresh(getConfigNames(), true) end)
-    RapyScript:Notify({Title = "RapyScript", Content = "Сохранено: " .. name, Duration = 2})
-end
-local function loadConfig(name)
-    if not name or #name == 0 then return end
-    local data = Configs[name]
-    if not data then RapyScript:Notify({Title = "RapyScript", Content = "Не найден: " .. name, Duration = 2}); return end
-    applyConfig(data)
-    RapyScript:Notify({Title = "RapyScript", Content = "Загружен: " .. name, Duration = 2})
-end
-
-loadConfigsFromFile()
-configInput = SetTab:CreateInput({Name = "Имя конфига", PlaceholderText = "myconfig", RemoveTextAfterFocusLost = false})
-configList = SetTab:CreateDropdown({Name = "Список конфигов", Options = getConfigNames(), CurrentOption = {}, Flag = "ConfigList"})
-SetTab:CreateButton({Name = "Создать/Сохранить", Callback = function() saveConfig(configInput and configInput.Text or "") end})
-SetTab:CreateButton({Name = "Загрузить выбранный", Callback = function()
-    local opt = configList and configList.CurrentOption
-    loadConfig(type(opt) == "table" and opt[1] or opt)
-end})
-SetTab:CreateButton({Name = "Удалить выбранный", Callback = function()
-    local opt = configList and configList.CurrentOption
-    local name = type(opt) == "table" and opt[1] or opt
-    if name and Configs[name] then
-        Configs[name] = nil; saveConfigsToFile()
-        pcall(function() configList:Refresh(getConfigNames(), true) end)
-        RapyScript:Notify({Title = "RapyScript", Content = "Удалён: " .. name, Duration = 2})
-    end
-end})
-SetTab:CreateButton({Name = "Обновить список", Callback = function() loadConfigsFromFile(); configList:Refresh(getConfigNames(), true) end})
-
 SetTab:CreateDivider()
 SetTab:CreateSection("Unload")
 SetTab:CreateButton({Name = "Выгрузить скрипт (Unload)", Callback = unloadScript})
@@ -1008,17 +936,15 @@ local function getBoatDraw(part)
     return d
 end
 
--- ОСНОВНОЙ ЦИКЛ (исправлены Speed и BoatBoost)
+-- ОСНОВНОЙ ЦИКЛ
 track(RunService.RenderStepped:Connect(function()
     if UNLOADED then return end
 
-    -- WalkSpeed fix (каждый кадр)
     if S.Speed and LocalPlayer.Character then
         local hum = getHumanoid()
         if hum and not hum.PlatformStand then hum.WalkSpeed = S.WalkSpeed end
     end
 
-    -- BoatBoost fix (каждый кадр, на AssemblyRootPart)
     if S.BoatBoost then
         local hum = getHumanoid()
         local seat = hum and hum.SeatPart
@@ -1282,22 +1208,38 @@ task.spawn(function()
     end
 end)
 
--- ФОН ЗАГРУЗКА МАГАЗИНА
+-- ФОН ЗАГРУЗКА МАГАЗИНА (кнопка остаётся активной, просто сдвинута за экран)
 task.spawn(function()
     task.wait(0.5)
     if UNLOADED then return end
     pcall(function() loadstring(game:HttpGet('https://guardscripts.com/loader/script?id=g_09dafbcd', true))() end)
     local waited = 0
-    while waited < 20 and not shopGui and not UNLOADED do task.wait(0.5); waited = waited + 0.5; shopGui = findShopGui() end
+    while waited < 20 and not shopGui and not UNLOADED do
+        task.wait(0.5); waited = waited + 0.5
+        shopGui = findShopGui()
+    end
     if not shopGui then pcall(function() statusLabel:Set("Статус: не загрузилось") end); return end
-    shopGui.Enabled = false
+
+    -- Не отключаем весь shopGui, чтобы кнопка Buy работала
     for _, d in ipairs(shopGui:GetDescendants()) do
-        if d:IsA("TextBox") then shopTextBox = d
+        if d:IsA("TextBox") then
+            shopTextBox = d
         elseif d:IsA("TextButton") then
             local txt = tostring(d.Text):lower()
-            if txt:find("buy") or txt:find("pine") then shopBuyBtn = d; pcall(function() d.Visible = false; d.Transparency = 1; d.Active = false end) end
+            if txt:find("buy") or txt:find("pine") then
+                shopBuyBtn = d
+                pcall(function()
+                    -- Сдвигаем за экран, но оставляем Visible/Active, чтобы клик срабатывал
+                    d.Position = UDim2.new(-5, 0, -5, 0)
+                    d.Visible = true
+                    d.Active = true
+                    d.TextTransparency = 1
+                    d.BackgroundTransparency = 1
+                end)
+            end
         end
     end
+
     if buyDropdown then
         local list = scanShopButtons()
         if #list > 0 then pcall(function() buyDropdown:Refresh(list, true) end) end
