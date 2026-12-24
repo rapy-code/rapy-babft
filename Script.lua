@@ -1,5 +1,5 @@
 -- RapyScript v7.0 | BABFT FULL | TG: @mctirs_fnaf
-local V = "7.0"
+local V = "7.9"
 local RS = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 local P = game:GetService("Players")
 local R = game:GetService("RunService")
@@ -997,4 +997,4 @@ task.spawn(function()
     end
 end)
 
-RS:Notify({Title="RapyScript", Content="Обновление "..V.." - загруж5444ен. TG: @mctirs_fnaf", Duration=5})
+RS:Notify({Title="RapyScript", Content="Обновление "..V.." - загружен. TG: @mctirs_fnaf", Duration=5})
