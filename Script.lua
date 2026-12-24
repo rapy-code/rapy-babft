@@ -1,9 +1,8 @@
 -- ============================================================
--- RapyScript | BABFT FULL v6.2
--- TG: @mctirs_fnaf
+-- RapyScript | BABFT FULL v6.1
 -- ============================================================
 
-local SCRIPT_VERSION = "6.2"
+local SCRIPT_VERSION = "6.1"
 
 local RapyScript = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 local Players = game:GetService("Players")
@@ -222,7 +221,7 @@ local function unloadScript()
         elseif syn and syn.queue_on_teleport then syn.queue_on_teleport("") end
     end)
     pcall(function() RapyScript:Destroy() end)
-    print("RapyScript v" .. SCRIPT_VERSION .. " unloaded. TG: @mctirs_fnaf")
+    print("RapyScript v" .. SCRIPT_VERSION .. " unloaded.")
 end
 
 -- === ГОЛДА ===
@@ -273,7 +272,7 @@ local function refreshGold() local g = readGold(); if g then S.Gold = g end end
 local Window = RapyScript:CreateWindow({
     Name = "RapyScript",
     LoadingTitle = "RapyScript",
-    LoadingSubtitle = "BABFT FULL v" .. SCRIPT_VERSION .. " | TG: @mctirs_fnaf",
+    LoadingSubtitle = "BABFT FULL v" .. SCRIPT_VERSION,
     ConfigurationSaving = { Enabled = false },
     KeySystem = false,
 })
@@ -809,7 +808,7 @@ TrollTab:CreateButton({Name = "Откинуть всех", Callback = function()
 end})
 
 TrollTab:CreateDivider()
-TrollTab:CreateSection("Gather / Freeze")
+TrollTab:CreateSection("Gather / Freeze (Топ-5)")
 
 local gatherToggle
 gatherToggle = TrollTab:CreateToggle({Name = "Стянуть всех (Gather All)", CurrentValue = false, Flag = "GatherAll",
@@ -817,13 +816,18 @@ gatherToggle = TrollTab:CreateToggle({Name = "Стянуть всех (Gather Al
 UI.Gather = gatherToggle
 
 TrollTab:CreateToggle({Name = "Заморозить выбранного", CurrentValue = false, Flag = "FreezeTarget",
-    Callback = function(v) S.FreezeTarget = v; if selectedPlayer then setFreeze(selectedPlayer, v) end end})
+    Callback = function(v)
+        S.FreezeTarget = v
+        if selectedPlayer then setFreeze(selectedPlayer, v) end
+    end})
 
 local freezeAllToggle
 freezeAllToggle = TrollTab:CreateToggle({Name = "Заморозить всех", CurrentValue = false, Flag = "FreezeAll",
     Callback = function(v)
         S.FreezeAll = v
-        for _, p in ipairs(Players:GetPlayers()) do if p ~= LocalPlayer then setFreeze(p, v) end end
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer then setFreeze(p, v) end
+        end
     end})
 UI.FreezeAll = freezeAllToggle
 
@@ -870,11 +874,13 @@ VisualTab:CreateToggle({Name = "FPS Booster", CurrentValue = false, Flag = "FPSB
             pcall(function()
                 Lighting.GlobalShadows = false
                 for _, eff in ipairs(Lighting:GetChildren()) do
-                    if eff:IsA("PostEffect") and eff.Enabled then table.insert(fpsRestoreList, {eff, "Enabled", true}); eff.Enabled = false end
+                    if eff:IsA("PostEffect") then
+                        if eff.Enabled then table.insert(fpsRestoreList, {eff, "Enabled", true}); eff.Enabled = false end
+                    end
                 end
                 for _, d in ipairs(workspace:GetDescendants()) do
-                    if (d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Smoke") or d:IsA("Fire") or d:IsA("Sparkles")) and d.Enabled then
-                        table.insert(fpsRestoreList, {d, "Enabled", true}); d.Enabled = false
+                    if d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Smoke") or d:IsA("Fire") or d:IsA("Sparkles") then
+                        if d.Enabled then table.insert(fpsRestoreList, {d, "Enabled", true}); d.Enabled = false end
                     end
                 end
             end)
@@ -1262,7 +1268,9 @@ SetTab:CreateButton({Name = "Выгрузить скрипт (Unload)", Callback
 local KeyTab = Window:CreateTab("Кейбинды", 4483362458)
 KeyTab:CreateLabel("Нажми на кнопку бинда, чтобы изменить клавишу.")
 KeyTab:CreateKeybind({Name = "Автофарм вкл/выкл", CurrentValue = "F", Callback = function(state)
-    if state and not UNLOADED then if UI.Farm then UI.Farm:Set(not S.Farm) else S.Farm = not S.Farm end end
+    if state and not UNLOADED then
+        if UI.Farm then UI.Farm:Set(not S.Farm) else S.Farm = not S.Farm end
+    end
 end})
 KeyTab:CreateKeybind({Name = "Fly V4 GUI", CurrentValue = "G", Callback = function(state)
     if state and not UNLOADED then pcall(function() loadstring(game:HttpGet("https://scriptblox.com/raw/Universal-Script-Fly-V4-modern-244457"))() end) end
@@ -1274,31 +1282,23 @@ KeyTab:CreateKeybind({Name = "ESP вкл/выкл", CurrentValue = "E", Callback
     if state and not UNLOADED then S.ESP = not S.ESP end
 end})
 KeyTab:CreateKeybind({Name = "Gather All", CurrentValue = "B", Callback = function(state)
-    if state and not UNLOADED then if UI.Gather then UI.Gather:Set(not S.GatherAll) else S.GatherAll = not S.GatherAll end end
+    if state and not UNLOADED then
+        if UI.Gather then UI.Gather:Set(not S.GatherAll) else S.GatherAll = not S.GatherAll end
+    end
 end})
 KeyTab:CreateKeybind({Name = "Freeze All", CurrentValue = "Z", Callback = function(state)
-    if state and not UNLOADED then if UI.FreezeAll then UI.FreezeAll:Set(not S.FreezeAll) else S.FreezeAll = not S.FreezeAll end end
+    if state and not UNLOADED then
+        if UI.FreezeAll then UI.FreezeAll:Set(not S.FreezeAll) else S.FreezeAll = not S.FreezeAll end
+    end
 end})
 KeyTab:CreateKeybind({Name = "AutoChest вкл/выкл", CurrentValue = "X", Callback = function(state)
-    if state and not UNLOADED then if UI.AutoChest then UI.AutoChest:Set(not S.AutoChest) else S.AutoChest = not S.AutoChest end end
+    if state and not UNLOADED then
+        if UI.AutoChest then UI.AutoChest:Set(not S.AutoChest) else S.AutoChest = not S.AutoChest end
+    end
 end})
 KeyTab:CreateKeybind({Name = "Unload Script", CurrentValue = "End", Callback = function(state)
     if state and not UNLOADED then unloadScript() end
 end})
-
--- ============================================================
--- КРЕДИТЫ
--- ============================================================
-local CreditTab = Window:CreateTab("Кредиты", 4483362458)
-CreditTab:CreateSection("Автор")
-CreditTab:CreateLabel("RapyScript v" .. SCRIPT_VERSION)
-CreditTab:CreateLabel("Telegram канал: @mctirs_fnaf")
-CreditTab:CreateButton({Name = "Скопировать ссылку на ТГК", Callback = function()
-    if setclipboard then pcall(function() setclipboard("https://t.me/mctirs_fnaf") end) end
-    RapyScript:Notify({Title = "RapyScript", Content = "Ссылка скопирована: https://t.me/mctirs_fnaf", Duration = 3})
-end})
-CreditTab:CreateDivider()
-CreditTab:CreateLabel("Спасибо за использование! <3")
 
 -- ============================================================
 -- ESP (Player)
@@ -1348,6 +1348,7 @@ end
 track(RunService.RenderStepped:Connect(function()
     if UNLOADED then return end
 
+    -- Anti-Fling
     if S.AntiFling and LocalPlayer.Character then
         local hrp = getHRP(); local hum = getHumanoid()
         if hrp and hum then
@@ -1371,6 +1372,7 @@ track(RunService.RenderStepped:Connect(function()
     if S.FOVEnabled then workspace.CurrentCamera.FieldOfView = S.FOV end
     if S.TimeEnabled then Lighting.ClockTime = S.TimeValue end
 
+    -- Walk on Water
     if S.WalkWater then
         if not walkWaterPart then
             walkWaterPart = Instance.new("Part")
@@ -1387,6 +1389,7 @@ track(RunService.RenderStepped:Connect(function()
         walkWaterPart:Destroy(); walkWaterPart = nil
     end
 
+    -- Boat Speed
     if S.BoatBoost then
         local hum = getHumanoid()
         local seat = hum and hum.SeatPart
@@ -1408,6 +1411,7 @@ track(RunService.RenderStepped:Connect(function()
         elseif boatBV then boatBV:Destroy(); boatBV = nil end
     elseif boatBV then boatBV:Destroy(); boatBV = nil end
 
+    -- Chams
     if S.Chams and LocalPlayer.Character then
         if not chamHighlight or chamHighlight.Parent ~= LocalPlayer.Character then
             if chamHighlight then chamHighlight:Destroy() end
@@ -1423,6 +1427,7 @@ track(RunService.RenderStepped:Connect(function()
         chamHighlight:Destroy(); chamHighlight = nil
     end
 
+    -- Gather
     if S.GatherAll then
         local hrp = getHRP()
         if hrp then
@@ -1435,8 +1440,10 @@ track(RunService.RenderStepped:Connect(function()
         end
     end
 
+    -- Freeze target
     if S.FreezeTarget and selectedPlayer then setFreeze(selectedPlayer, true) end
 
+    -- Player ESP
     if S.ESP then
         for p, d in pairs(espObjects) do
             local char = p.Character
@@ -1482,6 +1489,7 @@ track(RunService.RenderStepped:Connect(function()
         for _, d in pairs(espObjects) do d.Box.Visible = false; d.BoxOutline.Visible = false; d.HealthBg.Visible = false; d.Health.Visible = false; d.Line.Visible = false; d.Name.Visible = false; d.Distance.Visible = false end
     end
 
+    -- Chest ESP
     if S.ChestESP then
         local cam = workspace.CurrentCamera
         local seen = {}
@@ -1521,6 +1529,7 @@ track(RunService.RenderStepped:Connect(function()
         for _, d in pairs(chestDrawings) do d.Box.Visible = false; d.Text.Visible = false end
     end
 
+    -- Boat ESP
     if S.BoatESP then
         local cam = workspace.CurrentCamera
         local seen = {}
@@ -1557,7 +1566,7 @@ track(RunService.RenderStepped:Connect(function()
 end))
 
 -- ============================================================
--- ФОНОВЫЕ ЦИКЛЫ
+-- ФОНОВЫЕ ЦИКЛЫ (AutoChest + AutoBuy + AutoRejoin)
 -- ============================================================
 task.spawn(function()
     while not UNLOADED do
@@ -1570,7 +1579,9 @@ task.spawn(function()
                         if d:IsA("ProximityPrompt") and d.Enabled then
                             local pn = (d.Parent and d.Parent.Name or ""):lower()
                             if pn:find("chest") or pn:find("reward") or pn:find("crate") then
-                                if not chestCooldowns[d] or tick() - chestCooldowns[d] > 2 then fireproximityprompt(d); chestCooldowns[d] = tick() end
+                                if not chestCooldowns[d] or tick() - chestCooldowns[d] > 2 then
+                                    fireproximityprompt(d); chestCooldowns[d] = tick()
+                                end
                             end
                         elseif d:IsA("BasePart") and d.Name == "Trigger" then
                             local pn = (d.Parent and d.Parent.Name or ""):lower()
@@ -1625,7 +1636,8 @@ task.spawn(function()
         task.wait(2)
         if S.AutoRejoin then
             pcall(function()
-                if LocalPlayer.Parent == nil or not game:IsLoaded() then
+                local disconnected = LocalPlayer.Parent == nil or not game:IsLoaded()
+                if disconnected then
                     task.wait(3)
                     TeleportService:Teleport(537413528, LocalPlayer)
                 end
@@ -1662,6 +1674,6 @@ end)
 
 RapyScript:Notify({
     Title = "RapyScript",
-    Content = "Обновление " .. SCRIPT_VERSION .. " - загружен. TG: @mctirs_fnaf",
+    Content = "Обновление " .. SCRIPT_VERSION .. " - загружен.",
     Duration = 5,
 })
