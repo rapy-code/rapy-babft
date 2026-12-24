@@ -1,9 +1,9 @@
 -- ============================================================
--- RapyScript | BABFT FULL v6.5
+-- RapyScript | BABFT FULL v6.6
 -- TG: @mctirs_fnaf
 -- ============================================================
 
-local SCRIPT_VERSION = "6.5"
+local SCRIPT_VERSION = "6.6"
 local RapyScript = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -114,13 +114,39 @@ local function findShopGui()
                     for _, desc in ipairs(guiObj:GetDescendants()) do
                         if desc:IsA("TextLabel") or desc:IsA("TextButton") then
                             local t = tostring(desc.Text)
-                            if t:find("PineTree") or t:find("Buy Pine") then return guiObj end
+                            if t:find("PineTree") or t:find("Buy Pine") or t:find("Pine Tree") then return guiObj end
                         end
                     end
                 end
             end
         end
     end
+end
+
+local function fireSignalSafe(sig, ...)
+    if not sig then return false end
+    local args = {...}
+    local fired = false
+    if firesignal then
+        local ok = pcall(function() firesignal(sig, unpack(args)) end)
+        if ok then fired = true end
+    end
+    if getconnections then
+        local ok, conns = pcall(getconnections, sig)
+        if ok and conns and #conns > 0 then
+            for _, c in pairs(conns) do
+                pcall(function()
+                    if c.Function then c.Function(...)
+                    elseif c.callback then c.callback(...) end
+                end)
+            end
+            fired = true
+        end
+    end
+    if not fired then
+        pcall(function() sig:Fire(...) end)
+    end
+    return fired
 end
 
 local function scanShopButtons()
@@ -223,7 +249,7 @@ local function readGold()
 end
 local function refreshGold() local g = readGold(); if g then S.Gold = g end end
 
--- ВАЖНО: без ConfigurationSaving, чтобы не зависал экран загрузки
+-- Окно без ConfigurationSaving (убрана система конфигов и зависание загрузки)
 local Window = RapyScript:CreateWindow({
     Name = "RapyScript",
     LoadingTitle = "RapyScript",
@@ -432,30 +458,22 @@ end})
 FarmTab:CreateToggle({Name = "Скрывать UI (Backpack)", CurrentValue = false, Flag = "CandyHideUI", Callback = function(v) S.CandyHideUI = v; pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, not v) end) end})
 FarmTab:CreateToggle({Name = "Anti-AFK", CurrentValue = true, Flag = "AntiAFK", Callback = function(v) S.AntiAFK = v end})
 
--- МАГАЗИН (исправлена покупка ёлок)
+-- ============================================================
+-- МАГАЗИН (починенная покупка ёлок, старый вариант)
+-- ============================================================
 local ShopTab = Window:CreateTab("Магазин", 4483362458)
+ShopTab:CreateSection("Покупка ёлок")
 local statusLabel  = ShopTab:CreateLabel("Статус: загрузка...")
 local priceLabel   = ShopTab:CreateLabel("Цена за 1 шт: " .. TREE_PRICE .. " " .. G)
 local costLabel    = ShopTab:CreateLabel("Покупка: 1 шт × " .. TREE_PRICE .. " = " .. TREE_PRICE .. " " .. G)
 local goldLabel    = ShopTab:CreateLabel("Голда: определяется...")
 local verdictLabel = ShopTab:CreateLabel("Вердикт: —")
-ShopTab:CreateInput({Name = "Сколько ёлок купить", PlaceholderText = "Например: 25", RemoveTextAfterFocusLost = false, Flag = "TreeQtyInput", Callback = function(text) local n = tonumber(text); if n and n >= 1 then S.TreeQty = math.floor(n) end end})
 
-local function syncQty()
-    pcall(function()
-        for _, container in ipairs({ CoreGui, LocalPlayer:FindFirstChild("PlayerGui") }) do
-            if container then
-                for _, d in ipairs(container:GetDescendants()) do
-                    if d:IsA("TextBox") and d.PlaceholderText == "Например: 25" then
-                        local n = tonumber(d.Text)
-                        if n and n >= 1 then S.TreeQty = math.floor(n) end
-                        return
-                    end
-                end
-            end
-        end
-    end)
-end
+ShopTab:CreateInput({
+    Name = "Сколько ёлок купить", PlaceholderText = "Например: 25",
+    RemoveTextAfterFocusLost = false, Flag = "TreeQtyInput",
+    Callback = function(text) local n = tonumber(text); if n and n >= 1 then S.TreeQty = math.floor(n) end end,
+})
 
 local function updateShopUI()
     local need = S.TreeQty * TREE_PRICE
@@ -467,32 +485,50 @@ local function updateShopUI()
         else verdictLabel:Set(string.format("Вердикт: НЕ хватает ❌ (недостаёт %d %s)", need - S.Gold, G)) end
     end)
 end
+
 task.spawn(function() while not UNLOADED do task.wait(0.4); refreshGold(); updateShopUI() end end)
 
 ShopTab:CreateButton({Name = "Купить ёлки", Callback = function()
-    syncQty(); refreshGold(); updateShopUI()
+    refreshGold(); updateShopUI()
     local need = S.TreeQty * TREE_PRICE
-    if S.Gold < need then RapyScript:Notify({Title = "RapyScript", Content = string.format("НЕ хватает ❌ Голда: %d / Нужно: %d", S.Gold, need), Duration = 4}); return end
-    if not shopBuyBtn or not shopTextBox then RapyScript:Notify({Title = "RapyScript", Content = "Магазин ещё не готов", Duration = 3}); return end
-    pcall(function() shopTextBox.Text = tostring(S.TreeQty) end)
-    task.wait(0.1)
-    local triggered = false
-    if getconnections then
-        local okc, conns = pcall(getconnections, shopBuyBtn.MouseButton1Click)
-        if okc and conns and #conns > 0 then
-            for _, c in pairs(conns) do
-                if c.Function then task.spawn(c.Function); triggered = true
-                elseif c.callback then task.spawn(c.callback); triggered = true end
+    -- Если голда прочиталась и её точно не хватает — предупреждаем
+    if S.Gold > 0 and S.Gold < need then
+        RapyScript:Notify({Title = "RapyScript", Content = string.format("НЕ хватает ❌ Голда: %d / Нужно: %d", S.Gold, need), Duration = 4}); return
+    end
+    -- Если магазин ещё не найден — пробуем найти заново
+    if not shopBuyBtn or not shopTextBox then
+        shopGui = findShopGui()
+        if shopGui then
+            for _, d in ipairs(shopGui:GetDescendants()) do
+                if d:IsA("TextBox") then shopTextBox = d
+                elseif d:IsA("TextButton") then
+                    local txt = tostring(d.Text):lower()
+                    if txt:find("buy") or txt:find("pine") then shopBuyBtn = d end
+                end
             end
         end
     end
-    if not triggered then
-        pcall(function()
-            if firesignal then firesignal(shopBuyBtn.MouseButton1Click)
-            else shopBuyBtn.MouseButton1Click:Fire() end
-        end)
+    if not shopBuyBtn or not shopTextBox then
+        RapyScript:Notify({Title = "RapyScript", Content = "Магазин ещё не готов (нет кнопки Buy)", Duration = 3}); return
     end
-    RapyScript:Notify({Title = "RapyScript", Content = string.format("Хватает ✅ Покупка: %d шт × %d = %d %s", S.TreeQty, TREE_PRICE, need, G), Duration = 3})
+
+    -- 1. Выставляем количество в поле магазина и триггерим FocusLost
+    pcall(function() shopTextBox.Text = tostring(S.TreeQty) end)
+    fireSignalSafe(shopTextBox.FocusLost, true)
+    task.wait(0.08)
+
+    -- 2. Триггерим кнопку покупки всеми способами
+    local okClick = fireSignalSafe(shopBuyBtn.MouseButton1Click)
+    fireSignalSafe(shopBuyBtn.Activated)
+    fireSignalSafe(shopBuyBtn.MouseButton1Down, 0, 0)
+    task.wait(0.03)
+    fireSignalSafe(shopBuyBtn.MouseButton1Up, 0, 0)
+
+    if okClick then
+        RapyScript:Notify({Title = "RapyScript", Content = string.format("Хватает ✅ Покупка: %d шт × %d = %d %s", S.TreeQty, TREE_PRICE, need, G), Duration = 3})
+    else
+        RapyScript:Notify({Title = "RapyScript", Content = "Кнопка покупки найдена, но сигнал не сработал (нужен firesignal/getconnections)", Duration = 3})
+    end
 end})
 
 ShopTab:CreateDivider()
@@ -867,7 +903,7 @@ QuestTab:CreateButton({Name = "Выполнить все", Callback = function()
 end})
 QuestTab:CreateButton({Name = "Сдать", Callback = function() finishQuest() end})
 
--- НАСТРОЙКИ (без системы конфигов)
+-- НАСТРОЙКИ (без конфигов)
 local SetTab = Window:CreateTab("Настройки", 4483362458)
 SetTab:CreateToggle({Name = "Anti-Void", CurrentValue = true, Flag = "AntiVoid", Callback = function(v) S.AntiVoid = v end})
 SetTab:CreateToggle({Name = "Автозапуск (после телепорта)", CurrentValue = getgenv().RapyAutoRun, Flag = "AutoRun", Callback = function(v) setAutoRun(v) end})
@@ -1170,19 +1206,15 @@ task.spawn(function()
                                 local txt = tostring(obj.Text):lower()
                                 local match = filter ~= "" and txt:find(filter) or (txt:find("buy") or txt:find("купить"))
                                 if match then
-                                    local triggered = false
                                     if getconnections then
                                         local okc, conns = pcall(getconnections, obj.MouseButton1Click)
                                         if okc and conns and #conns > 0 then
                                             for _, con in pairs(conns) do
-                                                if con.Function then task.spawn(con.Function); triggered = true
-                                                elseif con.callback then task.spawn(con.callback); triggered = true end
+                                                if con.Function then task.spawn(con.Function)
+                                                elseif con.callback then task.spawn(con.callback) end
                                             end
                                         end
-                                    end
-                                    if not triggered then
-                                        if firesignal then pcall(firesignal, obj.MouseButton1Click) else pcall(function() obj.MouseButton1Click:Fire() end) end
-                                    end
+                                    elseif firesignal then pcall(firesignal, obj.MouseButton1Click) end
                                     task.wait(0.3)
                                 end
                             end
@@ -1208,7 +1240,7 @@ task.spawn(function()
     end
 end)
 
--- ФОН ЗАГРУЗКА МАГАЗИНА (кнопка остаётся активной, просто сдвинута за экран)
+-- ФОН ЗАГРУЗКА МАГАЗИНА (скрывает окно магазина, но сохраняет ссылки для покупки)
 task.spawn(function()
     task.wait(0.5)
     if UNLOADED then return end
@@ -1220,7 +1252,7 @@ task.spawn(function()
     end
     if not shopGui then pcall(function() statusLabel:Set("Статус: не загрузилось") end); return end
 
-    -- Не отключаем весь shopGui, чтобы кнопка Buy работала
+    -- Ищем TextBox и кнопку покупки до скрытия
     for _, d in ipairs(shopGui:GetDescendants()) do
         if d:IsA("TextBox") then
             shopTextBox = d
@@ -1228,17 +1260,13 @@ task.spawn(function()
             local txt = tostring(d.Text):lower()
             if txt:find("buy") or txt:find("pine") then
                 shopBuyBtn = d
-                pcall(function()
-                    -- Сдвигаем за экран, но оставляем Visible/Active, чтобы клик срабатывал
-                    d.Position = UDim2.new(-5, 0, -5, 0)
-                    d.Visible = true
-                    d.Active = true
-                    d.TextTransparency = 1
-                    d.BackgroundTransparency = 1
-                end)
             end
         end
     end
+
+    -- Скрываем внешнее окно магазина целиком (кнопка не появляется),
+    -- но элементы остаются в памяти и их сигналы работают.
+    pcall(function() shopGui.Enabled = false end)
 
     if buyDropdown then
         local list = scanShopButtons()
