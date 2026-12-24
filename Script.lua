@@ -424,7 +424,7 @@ FT:CreateToggle({Name="Anti-AFK", CurrentValue=true, Callback=function(v) S.Anti
 
 -- 2. МАГАЗИН
 local ST = W:CreateTab("Магазин", 4483362458)
-local stL, pL, cL, gL, vL = ST:CreateLabel("Статус: загрузка..."), ST:CreateLabel("Цена: "..PRICE..G), ST:CreateLabel("Покупка: 1 × "..PRICE.." = "..PRICE..G), ST:CreateLabel("Голда: ..."), ST:CreateLabel("Вердикт: —")
+local stL, pL, cL, gL, vL = ST:CreateLabel("Статус: загрузка..."), ST:CreateLabel("Цена: "..PRICE..G), ST:CreateLabel("Покупка: 1 × "..PRICE.." = "..PRICE.."G"), ST:CreateLabel("Голда: ..."), ST:CreateLabel("Вердикт: —")
 local qtyIn = ST:CreateInput({Name="Сколько ёлок купить", PlaceholderText="Например: 25", RemoveTextAfterFocusLost=false, Callback=function(t) local n=tonumber(t); if n and n>=1 then S.Qty=math.floor(n) end end})
 
 local function updShop()
@@ -724,24 +724,30 @@ SetT:CreateToggle({Name="Автозапуск (после ТП)", CurrentValue=g
 SetT:CreateToggle({Name="Auto-Rejoin (при дисконнекте)", CurrentValue=false, Callback=function(v) S.AutoRejoin=v end})
 SetT:CreateButton({Name="Rejoin сейчас", Callback=function() pcall(function() TP:Teleport(537413528, LP) end) end})
 
-SetT:CreateButton({Name="Показать/Скрыть магазин", Callback=function()
-    if not shopGui then
+SetT:CreateButton({Name="Показать/Скрыть Pine Tree меню", Callback=function()
+    if not shopGui or not shopGui.Parent then
         shopGui = findShop()
         if shopGui then
             for _, d in ipairs(shopGui:GetDescendants()) do
                 if d:IsA("TextBox") then shopBox = d
                 elseif d:IsA("TextButton") then
                     local tl = tostring(d.Text):lower()
-                    if tl:find("buy") or tl:find("pine") or tl:find("купить") or tl:find("ёлк") or tl:find("елк") then shopBtn = d end
+                    if tl:find("buy") or tl:find("pine") or tl:find("купить") or tl:find("ёлк") or tl:find("елк") then
+                        shopBtn = d
+                    end
                 end
             end
         end
     end
     if shopGui then
         shopGui.Enabled = not shopGui.Enabled
-        RS:Notify({Title="RapyScript", Content = shopGui.Enabled and "Магазин показан" or "Магазин скрыт", Duration=2})
+        RS:Notify({
+            Title = "RapyScript",
+            Content = shopGui.Enabled and "Pine Tree меню показано" or "Pine Tree меню скрыто",
+            Duration = 2
+        })
     else
-        RS:Notify({Title="RapyScript", Content="Магазин ещё не загрузился", Duration=3})
+        RS:Notify({Title="RapyScript", Content="Pine Tree меню ещё не загрузилось", Duration=3})
     end
 end})
 
