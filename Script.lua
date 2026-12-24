@@ -1,7 +1,6 @@
 -- RapyScript v7.2 | BABFT FULL | TG: @mctirs_fnaf
-local V = "cases"
+local V = "stanbul"
 
--- === Загрузка Rayfield с зеркалом + fallback ===
 local RS = nil
 do
     local urls = {
@@ -9,34 +8,22 @@ do
         "https://sirius.menu/rayfield",
     }
     for _, url in ipairs(urls) do
-        local ok, res = pcall(function()
-            local src = game:HttpGet(url)
-            return loadstring(src)()
-        end)
+        local ok, res = pcall(function() return loadstring(game:HttpGet(url))() end)
         if ok and res then RS = res; break end
     end
 end
 if not RS then
     pcall(function()
         game:GetService("StarterGui"):SetCore("SendNotification", {
-            Title = "RapyScript",
-            Text = "Rayfield не загрузился (SslConnectFail). Включи VPN / WARP и перезапусти.",
-            Duration = 10,
+            Title = "RapyScript", Text = "Rayfield не загрузился (SslConnectFail). Включи VPN / WARP и перезапусти.", Duration = 10
         })
     end)
     return
 end
 
-local P = game:GetService("Players")
-local R = game:GetService("RunService")
-local U = game:GetService("UserInputService")
-local L = game:GetService("Lighting")
-local T = game:GetService("TweenService")
-local TP = game:GetService("TeleportService")
-local RE = game:GetService("ReplicatedStorage")
-local HS = game:GetService("HttpService")
-local SG = game:GetService("StarterGui")
-local CG = game:GetService("CoreGui")
+local P, R, U = game:GetService("Players"), game:GetService("RunService"), game:GetService("UserInputService")
+local L, T, TP = game:GetService("Lighting"), game:GetService("TweenService"), game:GetService("TeleportService")
+local RE, HS, SG, CG = game:GetService("ReplicatedStorage"), game:GetService("HttpService"), game:GetService("StarterGui"), game:GetService("CoreGui")
 local LP = P.LocalPlayer
 local PRICE, G = 80, "G"
 
@@ -52,7 +39,8 @@ local S = {
     InfJump=false, AutoRun=true, AutoRejoin=false,
     WalkWater=false, BoatBoost=false, BoatSpeed=150,
     Gather=false, FreezeAll=false, FreezeTarget=false,
-    Candy=false, HideUI=false, AntiAFK=true
+    Candy=false, HideUI=false, AntiAFK=true,
+    HidePine=false
 }
 
 local C, UNLOADED = {}, false
@@ -67,7 +55,6 @@ local wwPart, bBV, bRoot, cham = nil, nil, nil, nil
 local fpsList, origShadows = {}, L.GlobalShadows
 local UI = {}
 
--- Pine Tree (Guard Scripts) — ищем отдельно, НЕ трогаем в findShop
 local pineGui = nil
 local function findPineGui()
     if pineGui and pineGui.Parent then return pineGui end
@@ -76,46 +63,18 @@ local function findPineGui()
             for _, g in ipairs(c:GetChildren()) do
                 if g:IsA("ScreenGui") then
                     local n = g.Name:lower()
-                    if n:find("pine") or n:find("tree") or n:find("guard") then
-                        pineGui = g; return g
-                    end
-                    for _, d in ipairs(g:GetDescendants()) do
-                        if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("ImageLabel") or d:IsA("ImageButton") then
-                            local ok, txt = pcall(function() return d.Text end)
-                            if ok and type(txt)=="string" then
-                                local tl = txt:lower()
-                                if tl:find("pine") or tl:find("ёлка") or tl:find("елка") or tl:find("tree") then
-                                    pineGui = g; return g
-                                end
-                            end
-                        end
-                    end
+                    if n:find("pine") or n:find("tree") or n:find("guard") then pineGui = g; return g end
                 end
             end
         end
     end
 end
 
--- Скрыть всё, кроме иконки и её родителей
 local function hidePineWindowOnly(gui)
     if not gui then return end
-    local icon = nil
     for _, d in ipairs(gui:GetDescendants()) do
-        if d:IsA("ImageButton") or d:IsA("TextButton") then
-            icon = d; break
-        end
-    end
-    for _, d in ipairs(gui:GetDescendants()) do
-        if d ~= icon and (d:IsA("Frame") or d:IsA("ScrollingFrame") or d:IsA("CanvasGroup") or d:IsA("TextLabel") or d:IsA("ImageLabel") or d:IsA("TextButton") or d:IsA("ImageButton")) then
-            local isParentOfIcon = false
-            if icon then
-                local p = icon.Parent
-                while p and p ~= gui do
-                    if p == d then isParentOfIcon = true; break end
-                    p = p.Parent
-                end
-            end
-            if not isParentOfIcon then pcall(function() d.Visible = false end) end
+        if d:IsA("Frame") and d ~= gui then
+            if d.Size.X.Offset > 200 or d.Size.Y.Offset > 200 then d.Visible = false end
         end
     end
 end
@@ -124,38 +83,24 @@ local function makePineDraggable(gui)
     if not gui then return end
     local btn = nil
     for _, d in ipairs(gui:GetDescendants()) do
-        if d:IsA("ImageButton") or d:IsA("TextButton") then
-            btn = d; break
-        end
+        if d:IsA("ImageButton") or d:IsA("TextButton") then btn = d; break end
     end
     if not btn then return end
-
     btn.Active = true
     local dragging, dragInput, dragStart, startPos = false, nil, nil, nil
     btn.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            dragStart = input.Position
-            startPos = btn.Position
-            input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then
-                    dragging = false
-                end
-            end)
+            dragging = true; dragStart = input.Position; startPos = btn.Position
+            input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
         end
     end)
     btn.InputChanged:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-            dragInput = input
-        end
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then dragInput = input end
     end)
     U.InputChanged:Connect(function(input)
         if input == dragInput and dragging then
             local delta = input.Position - dragStart
-            btn.Position = UDim2.new(
-                startPos.X.Scale, startPos.X.Offset + delta.X,
-                startPos.Y.Scale, startPos.Y.Offset + delta.Y
-            )
+            btn.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
         end
     end)
 end
@@ -202,28 +147,24 @@ local function backOnce()
         end
     end)
 end
-
 local function isOurs(n) return n and (n=="RapyScript" or n=="Rayfield" or n:find("Rapy")~=nil or n:find("Rayfield")~=nil) end
 
--- findShop: ТОЛЬКО игровое меню (исключаем Pine Tree / Guard)
 local function findShop()
     for _, c in ipairs({LP:FindFirstChild("PlayerGui"), CG}) do
         if c then
             for _, g in ipairs(c:GetChildren()) do
                 if g:IsA("ScreenGui") and not isOurs(g.Name) then
                     local gn = g.Name:lower()
-                    local isPine = gn:find("pine") or gn:find("tree") or gn:find("guard")
-                    if not isPine then
-                        local hasBuy, hasBox = false, false
-                        for _, d in ipairs(g:GetDescendants()) do
-                            if d:IsA("TextBox") then hasBox = true end
-                            if d:IsA("TextButton") then
-                                local tl = tostring(d.Text):lower()
-                                if tl:find("buy") or tl:find("купить") then hasBuy = true end
-                            end
+                    if gn:find("shop") or gn:find("store") or gn:find("pine") or gn:find("магаз") then return g end
+                    local hasShopText, hasTextBox = false, false
+                    for _, d in ipairs(g:GetDescendants()) do
+                        if d:IsA("TextBox") then hasTextBox = true end
+                        if d:IsA("TextLabel") or d:IsA("TextButton") then
+                            local t = tostring(d.Text):lower()
+                            if t:find("pinetree") or t:find("pine tree") or t:find("buy pine") or t:find("pine") or t:find("ёлки") or t:find("елки") or t:find("shop") or t:find("магазин") or t:find("купить") then hasShopText = true end
                         end
-                        if hasBuy and hasBox then return g end
                     end
+                    if hasShopText and hasTextBox then return g end
                 end
             end
         end
@@ -237,9 +178,7 @@ local function scanBuy()
             for _, d in ipairs(c:GetDescendants()) do
                 if d:IsA("TextButton") then
                     local t = tostring(d.Text); local tl = t:lower()
-                    if (tl:find("buy") or tl:find("купить")) and not seen[t] then
-                        seen[t] = true; table.insert(shopBtns, t)
-                    end
+                    if (tl:find("buy") or tl:find("купить")) and not seen[t] then seen[t] = true; table.insert(shopBtns, t) end
                 end
             end
         end
@@ -260,9 +199,7 @@ local function clickButton(btn)
                         if type(c) == "table" then
                             if c.Function then pcall(function() task.spawn(c.Function) end); triggered = true
                             elseif c.callback then pcall(function() task.spawn(c.callback) end); triggered = true end
-                        elseif type(c) == "function" then
-                            pcall(function() task.spawn(c) end); triggered = true
-                        end
+                        elseif type(c) == "function" then pcall(function() task.spawn(c) end); triggered = true end
                     end
                 end
             end
@@ -270,14 +207,11 @@ local function clickButton(btn)
     end
     if not triggered and firesignal then
         for _, sigName in ipairs({"MouseButton1Click", "Activated", "MouseButton1Down"}) do
-            local sig = btn[sigName]
-            if sig then pcall(function() firesignal(sig) end) end
+            local sig = btn[sigName]; if sig then pcall(function() firesignal(sig) end) end
         end
         triggered = true
     end
-    if not triggered then
-        pcall(function() btn.MouseButton1Click:Fire() end)
-    end
+    if not triggered then pcall(function() btn.MouseButton1Click:Fire() end) end
     return true
 end
 
@@ -286,18 +220,12 @@ local function unload()
     UNLOADED = true
     for _, x in ipairs(C) do pcall(function() x:Disconnect() end) end
     C = {}
-    for _, list in pairs({espO, chD, btD}) do
-        for _, d in pairs(list) do for _, o in pairs(d) do pcall(function() o:Remove() end) end end
-    end
+    for _, list in pairs({espO, chD, btD}) do for _, d in pairs(list) do for _, o in pairs(d) do pcall(function() o:Remove() end) end end end
     espO, chD, btD = {}, {}, {}
     for _, o in ipairs(CG:GetChildren()) do
         if o.Name~="Rayfield" and o.Name~="RapyScript" and isOurs(o.Name) then pcall(function() o:Destroy() end) end
     end
-    if S.XRay then
-        for _, d in ipairs(workspace:GetDescendants()) do
-            if d:IsA("BasePart") and not (LP.Character and d:IsDescendantOf(LP.Character)) then pcall(function() d.LocalTransparencyModifier=0 end) end
-        end
-    end
+    if S.XRay then for _, d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") and not (LP.Character and d:IsDescendantOf(LP.Character)) then pcall(function() d.LocalTransparencyModifier=0 end) end end end
     if wwPart then pcall(function() wwPart:Destroy() end) end
     if bBV then pcall(function() bBV:Destroy() end) end
     if cham then pcall(function() cham:Destroy() end) end
@@ -310,10 +238,7 @@ local function unload()
     end
     for _, x in ipairs(fpsList) do pcall(function() x[1][x[2]]=x[3] end) end
     pcall(function() L.GlobalShadows=origShadows end)
-    pcall(function()
-        if queue_on_teleport then queue_on_teleport("")
-        elseif syn and syn.queue_on_teleport then syn.queue_on_teleport("") end
-    end)
+    pcall(function() if queue_on_teleport then queue_on_teleport("") elseif syn and syn.queue_on_teleport then syn.queue_on_teleport("") end end)
     pcall(function() RS:Destroy() end)
 end
 
@@ -351,14 +276,8 @@ local function readGold()
 end
 local function refGold() local g = readGold(); if g then S.Gold = g end end
 
-local W = RS:CreateWindow({
-    Name = "RapyScript",
-    LoadingTitle = "RapyScript",
-    LoadingSubtitle = "v"..V.." | TG: @mctirs_fnaf",
-    KeySystem = false
-})
+local W = RS:CreateWindow({ Name = "RapyScript", LoadingTitle = "RapyScript", LoadingSubtitle = "v"..V.." | TG: @mctirs_fnaf", KeySystem = false })
 
--- Чистка и переименование Rayfield
 task.spawn(function()
     for _ = 1, 30 do
         task.wait(0.5); if UNLOADED then break end
@@ -463,9 +382,7 @@ local cSt, cH, cC = FT:CreateLabel("Выкл"), FT:CreateLabel("Домов: 0"),
 local function cForce(p)
     if cPool[p] then return end
     cPool[p] = R.Heartbeat:Connect(function()
-        if not S.Candy or not p or not p.Parent then
-            if cPool[p] then cPool[p]:Disconnect(); cPool[p]=nil end; return
-        end
+        if not S.Candy or not p or not p.Parent then if cPool[p] then cPool[p]:Disconnect(); cPool[p]=nil end; return end
         local h = HRP()
         if h then p.CFrame=h.CFrame; p.Size=Vector3.new(10,10,10); p.CanCollide=false; p.Transparency=1 end
     end)
@@ -473,9 +390,7 @@ end
 local function cFarm()
     local hs = workspace:FindFirstChild("Houses"); if not hs then return end
     for _, d in ipairs(hs:GetDescendants()) do
-        if d.Name=="DoorInnerTouch" and d:IsA("BasePart") and not d:GetAttribute("Forced") then
-            cCnt.h=cCnt.h+1; cForce(d); d:SetAttribute("Forced", true)
-        end
+        if d.Name=="DoorInnerTouch" and d:IsA("BasePart") and not d:GetAttribute("Forced") then cCnt.h=cCnt.h+1; cForce(d); d:SetAttribute("Forced", true) end
         if d.Name=="GiantHand" then pcall(function() d:Destroy() end) end
     end
     cH:Set("Домов: "..cCnt.h)
@@ -517,7 +432,6 @@ FT:CreateToggle({Name="Anti-AFK", CurrentValue=true, Callback=function(v) S.Anti
 local ST = W:CreateTab("Магазин", 4483362458)
 local stL, pL, cL, gL, vL = ST:CreateLabel("Статус: загрузка..."), ST:CreateLabel("Цена: "..PRICE..G), ST:CreateLabel("Покупка: 1 × "..PRICE.." = "..PRICE.."G"), ST:CreateLabel("Голда: ..."), ST:CreateLabel("Вердикт: —")
 local qtyIn = ST:CreateInput({Name="Сколько ёлок купить", PlaceholderText="Например: 25", RemoveTextAfterFocusLost=false, Callback=function(t) local n=tonumber(t); if n and n>=1 then S.Qty=math.floor(n) end end})
-
 local function updShop()
     local need = S.Qty * PRICE
     pcall(function()
@@ -539,27 +453,22 @@ ST:CreateButton({Name="Купить ёлки", Callback=function()
         if shopGui then
             for _, d in ipairs(shopGui:GetDescendants()) do
                 if d:IsA("TextBox") then shopBox=d
-                elseif d:IsA("TextButton") then local tl=tostring(d.Text):lower(); if tl:find("buy") or tl:find("купить") then shopBtn=d end end
+                elseif d:IsA("TextButton") then local tl=tostring(d.Text):lower(); if tl:find("buy") or tl:find("pine") or tl:find("купить") or tl:find("ёлк") or tl:find("елк") then shopBtn=d end end
             end
         end
     end
     if not shopBtn or not shopBox then RS:Notify({Title="RapyScript", Content="Магазин не готов", Duration=3}); return end
     pcall(function() shopBox.Text=tostring(S.Qty) end)
     if firesignal then pcall(function() firesignal(shopBox.FocusLost, true) end) end
-    task.wait(0.1)
-    clickButton(shopBtn)
+    task.wait(0.1); clickButton(shopBtn)
     RS:Notify({Title="RapyScript", Content=string.format("Куплено %d × %d = %d %s", S.Qty, PRICE, need, G), Duration=3})
 end})
 ST:CreateButton({Name="Тест: инфо о магазине", Callback=function()
     if not shopBtn then RS:Notify({Title="RapyScript", Content="shopBtn=nil (магазин не найден)", Duration=3}); return end
     local n = 0
-    if getconnections then
-        local ok, cs = pcall(getconnections, shopBtn.MouseButton1Click)
-        if ok and cs then n = #cs end
-    end
+    if getconnections then local ok, cs = pcall(getconnections, shopBtn.MouseButton1Click); if ok and cs then n = #cs end end
     RS:Notify({Title="RapyScript", Content="Кнопка: "..tostring(shopBtn.Text).." | Click-conns: "..n, Duration=4})
 end})
-
 ST:CreateDivider(); ST:CreateSection("Авто-покупка предметов")
 ST:CreateToggle({Name="Авто-покупка вкл", CurrentValue=false, Callback=function(v) S.AutoBuy=v end})
 buyDD = ST:CreateDropdown({Name="Предмет", Options={}, CurrentOption={}, Callback=function(o) S.AutoBuyItem=type(o)=="table" and o[1] or o end})
@@ -580,8 +489,7 @@ UI.BoatBoost = MT:CreateToggle({Name="Boat Speed Boost", CurrentValue=false, Cal
 MT:CreateSlider({Name="Скорость лодки", Range={50,500}, Increment=10, CurrentValue=150, Callback=function(v) S.BoatSpeed=v end})
 MT:CreateToggle({Name="God Mode", CurrentValue=false, Callback=function(v)
     S.God=v; local h=HUM(); if not h then return end
-    if v then h.MaxHealth=math.huge; h.Health=math.huge; h.BreakJointsOnDeath=false
-    else h.MaxHealth=100; h.Health=100; h.BreakJointsOnDeath=true end
+    if v then h.MaxHealth=math.huge; h.Health=math.huge; h.BreakJointsOnDeath=false else h.MaxHealth=100; h.Health=100; h.BreakJointsOnDeath=true end
 end})
 MT:CreateToggle({Name="Water Godmode", CurrentValue=false, Callback=function(v)
     S.WaterGod=v
@@ -603,12 +511,7 @@ local function tpCF(cf)
     end)
     return true
 end
-local BASES = {
-    White=CFrame.new(-50.73,-9.9,-398.61), Black=CFrame.new(-345.1,-9.9,-69.47),
-    Red=CFrame.new(250.37,-9.9,-64.19), Green=CFrame.new(-367.9,-9.9,286.42),
-    Blue=CFrame.new(247.7,-9.9,293.58), Yellow=CFrame.new(-343.86,-9.9,640.75),
-    Pink=CFrame.new(232.29,-9.9,646.96)
-}
+local BASES = { White=CFrame.new(-50.73,-9.9,-398.61), Black=CFrame.new(-345.1,-9.9,-69.47), Red=CFrame.new(250.37,-9.9,-64.19), Green=CFrame.new(-367.9,-9.9,286.42), Blue=CFrame.new(247.7,-9.9,293.58), Yellow=CFrame.new(-343.86,-9.9,640.75), Pink=CFrame.new(232.29,-9.9,646.96) }
 for n, cf in pairs(BASES) do TT:CreateButton({Name=n.." база", Callback=function() if tpCF(cf) then RS:Notify({Title="RapyScript", Content="ТП: "..n, Duration=2}) end end}) end
 local function tpPlace(n, id) task.spawn(function() local ok=pcall(function() TP:Teleport(id, LP) end); RS:Notify({Title="RapyScript", Content=ok and ("ТП: "..n) or ("Ошибка: "..n), Duration=3}) end) end
 TT:CreateButton({Name="Spider (Test Place)", Callback=function() tpPlace("Test", 1930665568) end})
@@ -658,13 +561,12 @@ local function tpName(l, ns) for _,d in ipairs(workspace:GetDescendants()) do if
 TT:CreateButton({Name="Waterfall", Callback=function() tpName("Waterfall",{"waterfall","secret","hidden"}) end})
 TT:CreateButton({Name="Crystal Cave", Callback=function() tpName("Crystal Cave",{"crystal","cave","portal"}) end})
 
--- 5. ИГРОКИ (объединено с Тролль)
+-- 5. ИГРОКИ
 local PT = W:CreateTab("Игроки", 4483362458)
 local function plist() local t={}; for _,p in ipairs(P:GetPlayers()) do if p~=LP then table.insert(t, p.Name) end end; return t end
 local pDD = PT:CreateDropdown({Name="Выбрать игрока", Options=plist(), CurrentOption={}, Callback=function(o) selP=P:FindFirstChild(type(o)=="table" and o[1] or o) end})
 trk(P.PlayerAdded:Connect(function() task.wait(0.5); pcall(function() pDD:Refresh(plist(), true) end) end))
 trk(P.PlayerRemoving:Connect(function() task.wait(0.5); pcall(function() pDD:Refresh(plist(), true) end) end))
-
 PT:CreateButton({Name="Телепорт к игроку", Callback=function()
     if not selP or not selP.Character then return end
     local h, th = HRP(), selP.Character:FindFirstChild("HumanoidRootPart")
@@ -673,14 +575,10 @@ end})
 PT:CreateButton({Name="Телепорт ко всем по очереди", Callback=function()
     task.spawn(function()
         for _,p in ipairs(P:GetPlayers()) do
-            if p~=LP and p.Character then
-                local h, th = HRP(), p.Character:FindFirstChild("HumanoidRootPart")
-                if h and th then h.CFrame=th.CFrame+Vector3.new(0,5,0); task.wait(0.4) end
-            end
+            if p~=LP and p.Character then local h, th = HRP(), p.Character:FindFirstChild("HumanoidRootPart"); if h and th then h.CFrame=th.CFrame+Vector3.new(0,5,0); task.wait(0.4) end end
         end
     end)
 end})
-
 PT:CreateToggle({Name="Наблюдать", CurrentValue=false, Callback=function(v)
     if specConn then specConn:Disconnect(); specConn=nil end
     if v and selP then
@@ -691,7 +589,6 @@ PT:CreateToggle({Name="Наблюдать", CurrentValue=false, Callback=functio
     end
 end})
 PT:CreateButton({Name="Остановить наблюдение", Callback=function() if specConn then specConn:Disconnect(); specConn=nil end end})
-
 PT:CreateDivider(); PT:CreateSection("Тролль")
 local function fling(t)
     if not t or not t.Character then return false end
@@ -705,7 +602,6 @@ local function freeze(t, st)
     if h then pcall(function() h.Anchored=st; h.Velocity=Vector3.zero end) end
     if hm then pcall(function() hm.WalkSpeed=st and 0 or 16; hm.PlatformStand=st end) end
 end
-
 PT:CreateButton({Name="Откинуть выбранного", Callback=function() if selP then fling(selP) end end})
 PT:CreateButton({Name="Откинуть всех", Callback=function() for _,p in ipairs(P:GetPlayers()) do if p~=LP then fling(p) end end end})
 UI.Gather = PT:CreateToggle({Name="Стянуть всех (Gather All)", CurrentValue=false, Callback=function(v) S.Gather=v end})
@@ -734,9 +630,7 @@ VT:CreateToggle({Name="Boat ESP", CurrentValue=false, Callback=function(v) S.Boa
 VT:CreateDivider()
 VT:CreateToggle({Name="X-Ray", CurrentValue=false, Callback=function(v)
     S.XRay=v
-    for _,d in ipairs(workspace:GetDescendants()) do
-        if d:IsA("BasePart") and not (LP.Character and d:IsDescendantOf(LP.Character)) then pcall(function() d.LocalTransparencyModifier=v and 0.7 or 0 end) end
-    end
+    for _,d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") and not (LP.Character and d:IsDescendantOf(LP.Character)) then pcall(function() d.LocalTransparencyModifier=v and 0.7 or 0 end) end end
 end})
 VT:CreateToggle({Name="Rainbow Chams", CurrentValue=false, Callback=function(v) S.Chams=v end})
 VT:CreateToggle({Name="FPS Booster", CurrentValue=false, Callback=function(v)
@@ -745,9 +639,7 @@ VT:CreateToggle({Name="FPS Booster", CurrentValue=false, Callback=function(v)
         pcall(function()
             L.GlobalShadows=false
             for _,e in ipairs(L:GetChildren()) do if e:IsA("PostEffect") and e.Enabled then table.insert(fpsList,{e,"Enabled",true}); e.Enabled=false end end
-            for _,d in ipairs(workspace:GetDescendants()) do
-                if (d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Smoke") or d:IsA("Fire") or d:IsA("Sparkles")) and d.Enabled then table.insert(fpsList,{d,"Enabled",true}); d.Enabled=false end
-            end
+            for _,d in ipairs(workspace:GetDescendants()) do if (d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Smoke") or d:IsA("Fire") or d:IsA("Sparkles")) and d.Enabled then table.insert(fpsList,{d,"Enabled",true}); d.Enabled=false end end
         end)
     else
         for _,x in ipairs(fpsList) do pcall(function() x[1][x[2]]=x[3] end) end
@@ -831,17 +723,23 @@ SetT:CreateToggle({Name="Автозапуск (после ТП)", CurrentValue=g
 SetT:CreateToggle({Name="Auto-Rejoin (при дисконнекте)", CurrentValue=false, Callback=function(v) S.AutoRejoin=v end})
 SetT:CreateButton({Name="Rejoin сейчас", Callback=function() pcall(function() TP:Teleport(537413528, LP) end) end})
 
-SetT:CreateButton({Name="Показать/Скрыть Pine Tree меню", Callback=function()
-    if not pineGui or not pineGui.Parent then
-        pineGui = findPineGui()
+SetT:CreateToggle({
+    Name = "Скрывать окно Pine Tree",
+    CurrentValue = false,
+    Callback = function(v)
+        S.HidePine = v
+        if v then
+            local g = findPineGui()
+            if g then hidePineWindowOnly(g) end
+        end
     end
+})
+
+SetT:CreateButton({Name="Показать/Скрыть Pine Tree меню", Callback=function()
+    if not pineGui or not pineGui.Parent then pineGui = findPineGui() end
     if pineGui then
         pineGui.Enabled = not pineGui.Enabled
-        RS:Notify({
-            Title = "RapyScript",
-            Content = pineGui.Enabled and "Pine Tree меню показано" or "Pine Tree меню скрыто",
-            Duration = 2
-        })
+        RS:Notify({ Title = "RapyScript", Content = pineGui.Enabled and "Pine Tree меню показано" or "Pine Tree меню скрыто", Duration = 2 })
     else
         RS:Notify({Title="RapyScript", Content="Pine Tree GUI не найден", Duration=3})
     end
@@ -895,24 +793,18 @@ end
 -- MAIN LOOP
 trk(R.RenderStepped:Connect(function()
     if UNLOADED then return end
-
-    -- Клик по ESP = ТП
     if S.ClickTP and U:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
         local mx, my = U:GetMouseLocation().X, U:GetMouseLocation().Y
         for p,d in pairs(espO) do
             if d.Box.Visible then
                 local pos, sz = d.Box.Position, d.Box.Size
                 if mx>=pos.X and mx<=pos.X+sz.X and my>=pos.Y and my<=pos.Y+sz.Y then
-                    if p.Character then
-                        local h, th = HRP(), p.Character:FindFirstChild("HumanoidRootPart")
-                        if h and th then h.CFrame=th.CFrame+Vector3.new(0,5,0) end
-                    end
+                    if p.Character then local h, th = HRP(), p.Character:FindFirstChild("HumanoidRootPart"); if h and th then h.CFrame=th.CFrame+Vector3.new(0,5,0) end end
                     break
                 end
             end
         end
     end
-
     if S.Speed and LP.Character then local h=HUM(); if h and not h.PlatformStand then h.WalkSpeed=S.WalkSpeed end end
     if S.BoatBoost then
         local hm=HUM(); local st=hm and hm.SeatPart; local rt=st and (st.AssemblyRootPart or st)
@@ -983,39 +875,22 @@ trk(R.RenderStepped:Connect(function()
                 else
                     d.Box.Visible=false; d.BO.Visible=false; d.HB.Visible=false; d.H.Visible=false; d.Line.Visible=false; d.Name.Visible=false; d.Dist.Visible=false
                     if S.OffscreenArrow and hr then
-                        local cam = workspace.CurrentCamera
-                        local camPos = cam.CFrame.Position
-                        local dir = (hr.Position - camPos)
-                        local right = cam.CFrame.RightVector
-                        local up = cam.CFrame.UpVector
-                        local dotR = dir:Dot(right)
-                        local dotU = dir:Dot(up)
-                        local vpSize = cam.ViewportSize
-                        local cx, cy = vpSize.X/2, vpSize.Y/2
-                        local angle = math.atan2(dotU, dotR)
-                        local margin = S.ArrowMargin or 40
+                        local cam = workspace.CurrentCamera; local camPos = cam.CFrame.Position
+                        local dir = (hr.Position - camPos); local right = cam.CFrame.RightVector; local up = cam.CFrame.UpVector
+                        local dotR = dir:Dot(right); local dotU = dir:Dot(up)
+                        local vpSize = cam.ViewportSize; local cx, cy = vpSize.X/2, vpSize.Y/2
+                        local angle = math.atan2(dotU, dotR); local margin = S.ArrowMargin or 40
                         local radius = math.min(vpSize.X, vpSize.Y)/2 - margin
-                        local ax = cx + math.cos(angle) * radius
-                        local ay = cy - math.sin(angle) * radius
-                        d.Arrow.Visible=true
-                        d.Arrow.Position=Vector2.new(ax, ay)
-                        d.Arrow.Color=cl
-                        d.Arrow.Size=Vector2.new(18, 18)
-                        d.Arrow.Rotation = math.deg(angle) + 90
-                    else
-                        d.Arrow.Visible=false
-                    end
+                        local ax = cx + math.cos(angle) * radius; local ay = cy - math.sin(angle) * radius
+                        d.Arrow.Visible=true; d.Arrow.Position=Vector2.new(ax, ay); d.Arrow.Color=cl; d.Arrow.Size=Vector2.new(18, 18); d.Arrow.Rotation = math.deg(angle) + 90
+                    else d.Arrow.Visible=false end
                 end
             else
-                d.Box.Visible=false; d.BO.Visible=false; d.HB.Visible=false; d.H.Visible=false; d.Line.Visible=false; d.Name.Visible=false; d.Dist.Visible=false
-                d.Arrow.Visible=false
+                d.Box.Visible=false; d.BO.Visible=false; d.HB.Visible=false; d.H.Visible=false; d.Line.Visible=false; d.Name.Visible=false; d.Dist.Visible=false; d.Arrow.Visible=false
             end
         end
     else
-        for _,d in pairs(espO) do
-            d.Box.Visible=false; d.BO.Visible=false; d.HB.Visible=false; d.H.Visible=false
-            d.Line.Visible=false; d.Name.Visible=false; d.Dist.Visible=false; d.Arrow.Visible=false
-        end
+        for _,d in pairs(espO) do d.Box.Visible=false; d.BO.Visible=false; d.HB.Visible=false; d.H.Visible=false; d.Line.Visible=false; d.Name.Visible=false; d.Dist.Visible=false; d.Arrow.Visible=false end
     end
     if S.ChestESP then
         local cm=workspace.CurrentCamera; local seen={}
@@ -1027,8 +902,7 @@ trk(R.RenderStepped:Connect(function()
                         local pos,on=cm:WorldToViewportPoint(p.Position); local ds=(cm.CFrame.Position-p.Position).Magnitude
                         if on and ds<1500 then
                             seen[p]=true; local d=mkCh(p); local sz=p.Size
-                            local top=cm:WorldToViewportPoint(p.Position+Vector3.new(0,sz.Y/2+1,0))
-                            local bot=cm:WorldToViewportPoint(p.Position-Vector3.new(0,sz.Y/2,0))
+                            local top=cm:WorldToViewportPoint(p.Position+Vector3.new(0,sz.Y/2+1,0)); local bot=cm:WorldToViewportPoint(p.Position-Vector3.new(0,sz.Y/2,0))
                             local bh=math.abs(top.Y-bot.Y); local bw=math.max(bh/1.5,30)
                             d.Box.Visible=true; d.Box.Size=Vector2.new(bw,bh); d.Box.Position=Vector2.new(pos.X-bw/2,pos.Y-bh/2)
                             d.Text.Visible=true; d.Text.Text=p.Name..string.format(" [%dm]",math.floor(ds)); d.Text.Position=Vector2.new(pos.X,top.Y-16)
@@ -1068,14 +942,10 @@ task.spawn(function()
                     for _,d in ipairs(workspace:GetDescendants()) do
                         if d:IsA("ProximityPrompt") and d.Enabled then
                             local pn=(d.Parent and d.Parent.Name or ""):lower()
-                            if pn:find("chest") or pn:find("reward") or pn:find("crate") then
-                                if not chCD[d] or tick()-chCD[d]>2 then fireproximityprompt(d); chCD[d]=tick() end
-                            end
+                            if pn:find("chest") or pn:find("reward") or pn:find("crate") then if not chCD[d] or tick()-chCD[d]>2 then fireproximityprompt(d); chCD[d]=tick() end end
                         elseif d:IsA("BasePart") and d.Name=="Trigger" then
                             local pn=(d.Parent and d.Parent.Name or ""):lower()
-                            if pn:find("chest") or pn:find("reward") then
-                                if not chCD[d] or tick()-chCD[d]>2 then pcall(function() firetouchinterest(hr,d,0); task.wait(0.05); firetouchinterest(hr,d,1) end); chCD[d]=tick() end
-                            end
+                            if pn:find("chest") or pn:find("reward") then if not chCD[d] or tick()-chCD[d]>2 then pcall(function() firetouchinterest(hr,d,0); task.wait(0.05); firetouchinterest(hr,d,1) end); chCD[d]=tick() end end
                         end
                     end
                 end)
@@ -1089,10 +959,7 @@ task.spawn(function()
                         for _,o in ipairs(c:GetDescendants()) do
                             if o:IsA("TextButton") and o.Visible and o.Active~=false then
                                 local txt=tostring(o.Text):lower()
-                                if (flt~="" and txt:find(flt)) or (flt=="" and (txt:find("buy") or txt:find("купить"))) then
-                                    clickButton(o)
-                                    task.wait(0.3)
-                                end
+                                if (flt~="" and txt:find(flt)) or (flt=="" and (txt:find("buy") or txt:find("купить"))) then clickButton(o); task.wait(0.3) end
                             end
                         end
                     end
@@ -1110,24 +977,21 @@ task.spawn(function()
 end)
 
 -- ============================================================
--- ЗАГРУЗКА МАГАЗИНА + PINE TREE (Guard Scripts)
--- Pine Tree: АВТОСКРЫТИЕ окна при загрузке, иконка таскается
--- shopGui: НЕ ТРОГАЕМ
+-- ЗАГРУЗКА МАГАЗИНА + PINE TREE
 -- ============================================================
 task.spawn(function()
     if UNLOADED then return end
-
     pcall(function() loadstring(game:HttpGet('https://guardscripts.com/loader/script?id=g_09dafbcd', true))() end)
 
-    -- Pine Tree: бесконечный поиск, пока не найдём → скрыть окно + иконка таскается
     task.spawn(function()
-        while not UNLOADED do
-            task.wait(1)
+        for _ = 1, 60 do
+            task.wait(0.5)
+            if UNLOADED then break end
             local g = findPineGui()
             if g then
-                hidePineWindowOnly(g)
+                if S.HidePine then hidePineWindowOnly(g) end
                 makePineDraggable(g)
-                RS:Notify({Title="RapyScript", Content="Pine Tree: окно скрыто, иконка активна", Duration=2})
+                RS:Notify({Title="RapyScript", Content="Pine Tree: иконка активна"..(S.HidePine and ", окно скрыто" or ""), Duration=2})
                 break
             end
         end
@@ -1138,26 +1002,15 @@ task.spawn(function()
         shopGui = findShop()
         if not shopGui then task.wait(0.15) end
     end
-
-    if not shopGui then
-        pcall(function() stL:Set("Не загрузилось") end)
-        return
-    end
-
+    if not shopGui then pcall(function() stL:Set("Не загрузилось") end); return end
     for _, d in ipairs(shopGui:GetDescendants()) do
         if d:IsA("TextBox") then shopBox = d
         elseif d:IsA("TextButton") then
             local tl = tostring(d.Text):lower()
-            if tl:find("buy") or tl:find("купить") then
-                shopBtn = d
-            end
+            if tl:find("buy") or tl:find("pine") or tl:find("купить") or tl:find("ёлк") or tl:find("елк") then shopBtn = d end
         end
     end
-
-    if buyDD then
-        local l = scanBuy()
-        if #l > 0 then pcall(function() buyDD:Refresh(l, true) end) end
-    end
+    if buyDD then local l = scanBuy(); if #l > 0 then pcall(function() buyDD:Refresh(l, true) end) end end
     pcall(function() stL:Set("Готово") end)
 end)
 
@@ -1172,15 +1025,10 @@ task.spawn(function()
                     if d:IsA("TextBox") then shopBox = d
                     elseif d:IsA("TextButton") then
                         local tl = tostring(d.Text):lower()
-                        if tl:find("buy") or tl:find("купить") then
-                            shopBtn = d
-                        end
+                        if tl:find("buy") or tl:find("pine") or tl:find("купить") or tl:find("ёлк") or tl:find("елк") then shopBtn = d end
                     end
                 end
-                if buyDD then
-                    local l = scanBuy()
-                    if #l > 0 then pcall(function() buyDD:Refresh(l, true) end) end
-                end
+                if buyDD then local l = scanBuy(); if #l > 0 then pcall(function() buyDD:Refresh(l, true) end) end end
                 pcall(function() stL:Set("Готово") end)
             end
         end
