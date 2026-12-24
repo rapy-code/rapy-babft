@@ -1,5 +1,5 @@
 -- RapyScript v7.2 | BABFT FULL | TG: @mctirs_fnaf
-local V = "7.2"
+local V = "7.442"
 
 local RS = nil
 do
@@ -72,7 +72,8 @@ local function findPineGui()
     end
 end
 
-local function hidePineWindowOnly(gui)
+-- Унести Pine Tree за экран, оставить иконку
+local function movePineAway(gui)
     if not gui then return end
     local icon = nil
     for _, d in ipairs(gui:GetDescendants()) do
@@ -88,7 +89,12 @@ local function hidePineWindowOnly(gui)
                     p = p.Parent
                 end
             end
-            if not isParent then pcall(function() d.Visible = false end) end
+            if not isParent then
+                pcall(function()
+                    d.Position = UDim2.new(0, -10000, 0, -10000)
+                    d.Visible = false
+                end)
+            end
         end
     end
 end
@@ -737,7 +743,7 @@ SetT:CreateToggle({Name="Auto-Rejoin (при дисконнекте)", CurrentVa
 SetT:CreateButton({Name="Rejoin сейчас", Callback=function() pcall(function() TP:Teleport(537413528, LP) end) end})
 
 SetT:CreateToggle({
-    Name = "Скрывать окно Pine Tree",
+    Name = "Уносить Pine Tree за экран",
     CurrentValue = false,
     Callback = function(v)
         S.HidePine = v
@@ -745,7 +751,7 @@ SetT:CreateToggle({
             task.spawn(function()
                 for _ = 1, 30 do
                     local g = findPineGui()
-                    if g then hidePineWindowOnly(g); break end
+                    if g then movePineAway(g); break end
                     task.wait(0.5)
                 end
             end)
@@ -1007,9 +1013,9 @@ task.spawn(function()
             if UNLOADED then break end
             local g = findPineGui()
             if g then
-                if S.HidePine then hidePineWindowOnly(g) end
+                if S.HidePine then movePineAway(g) end
                 makePineDraggable(g)
-                RS:Notify({Title="RapyScript", Content="Pine Tree: иконка активна"..(S.HidePine and ", окно скрыто" or ""), Duration=2})
+                RS:Notify({Title="RapyScript", Content="Pine Tree: иконка активна"..(S.HidePine and ", окно унесено" or ""), Duration=2})
                 break
             end
         end
