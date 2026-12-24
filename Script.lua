@@ -1,8 +1,8 @@
 -- ============================================================
--- RapyScript | BABFT FULL v5.9
+-- RapyScript | BABFT FULL v6.0
 -- ============================================================
 
-local SCRIPT_VERSION = "5.9"
+local SCRIPT_VERSION = "6.0"
 
 local RapyScript = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 local Players = game:GetService("Players")
@@ -49,6 +49,7 @@ local S = {
 
 local espObjects = {}
 local shopGui, shopTextBox, shopBuyBtn = nil, nil, nil
+local shopButtons = {}
 local farmThread = nil
 local farmReturnCF = nil
 local farmWasRunning = false
@@ -77,17 +78,25 @@ pcall(function()
     end
 end)
 
--- === AUTORUN ===
-local function applyAutoRun()
+-- === AUTORUN (глобальный флаг) ===
+if getgenv().RapyAutoRun == nil then getgenv().RapyAutoRun = true end
+S.AutoRun = getgenv().RapyAutoRun
+
+local function setAutoRun(v)
+    getgenv().RapyAutoRun = v
+    S.AutoRun = v
+    local code = [[loadstring(game:HttpGet("https://raw.githubusercontent.com/rapy-code/rapy-babft/main/Script.lua"))()]]
     pcall(function()
-        if S.AutoRun then
-            local code = [[loadstring(game:HttpGet("https://raw.githubusercontent.com/rapy-code/rapy-babft/main/Script.lua"))()]]
+        if v then
             if queue_on_teleport then queue_on_teleport(code)
             elseif syn and syn.queue_on_teleport then syn.queue_on_teleport(code) end
+        else
+            if queue_on_teleport then queue_on_teleport("")
+            elseif syn and syn.queue_on_teleport then syn.queue_on_teleport("") end
         end
     end)
 end
-applyAutoRun()
+setAutoRun(S.AutoRun)
 
 local function getHRP()
     local c = LocalPlayer.Character
@@ -126,6 +135,26 @@ local function findShopGui()
             end
         end
     end
+end
+
+local function scanShopButtons()
+    shopButtons = {}
+    local seen = {}
+    for _, container in ipairs({ LocalPlayer:FindFirstChild("PlayerGui"), game:GetService("CoreGui") }) do
+        if container then
+            for _, d in ipairs(container:GetDescendants()) do
+                if d:IsA("TextButton") then
+                    local t = tostring(d.Text)
+                    local tl = t:lower()
+                    if (tl:find("buy") or tl:find("купить")) and not seen[t] then
+                        seen[t] = true
+                        table.insert(shopButtons, t)
+                    end
+                end
+            end
+        end
+    end
+    return shopButtons
 end
 
 local Window = RapyScript:CreateWindow({
@@ -431,9 +460,32 @@ end})
 ShopTab:CreateDivider()
 ShopTab:CreateSection("Авто-покупка предметов")
 ShopTab:CreateToggle({Name = "Авто-покупка вкл", CurrentValue = false, Flag = "AutoBuyToggle", Callback = function(v) S.AutoBuy = v end})
-ShopTab:CreateInput({Name = "Название кнопки (пусто = все Buy)", PlaceholderText = "Buy Pine / Buy Wood...", RemoveTextAfterFocusLost = false, Flag = "AutoBuyItemInput",
-    Callback = function(t) S.AutoBuyItem = tostring(t or "") end})
-ShopTab:CreateLabel("Кликает видимые Buy-кнопки в открытом магазине раз в 1 сек.")
+
+local buyDropdown
+buyDropdown = ShopTab:CreateDropdown({
+    Name = "Выбрать предмет для покупки",
+    Options = {},
+    CurrentOption = {},
+    Flag = "AutoBuyItemDropdown",
+    Callback = function(opt)
+        S.AutoBuyItem = type(opt) == "table" and opt[1] or opt
+    end,
+})
+ShopTab:CreateButton({Name = "Обновить список предметов", Callback = function()
+    local list = scanShopButtons()
+    if #list == 0 then
+        RapyScript:Notify({Title = "RapyScript", Content = "Магазин закрыт или предметы не найдены", Duration = 3})
+    else
+        buyDropdown:Refresh(list, true)
+        RapyScript:Notify({Title = "RapyScript", Content = "Найдено предметов: " .. #list, Duration = 3})
+    end
+end})
+ShopTab:CreateButton({Name = "Сбросить выбор (Все Buy)", Callback = function()
+    S.AutoBuyItem = ""
+    buyDropdown:Refresh(scanShopButtons(), true)
+    RapyScript:Notify({Title = "RapyScript", Content = "Выбор сброшен (все Buy)", Duration = 2})
+end})
+ShopTab:CreateLabel("Список заполняется из кнопок магазина (Buy...).")
 
 -- ============================================================
 -- ДВИЖЕНИЕ
@@ -447,7 +499,7 @@ end})
 MoveTab:CreateToggle({Name = "Speed", CurrentValue = false, Flag = "SpeedToggle", Callback = function(v) S.Speed = v end})
 MoveTab:CreateSlider({Name = "Скорость ходьбы", Range = {16, 200}, Increment = 4, Suffix = " studs/s", CurrentValue = 16, Flag = "WalkSpeed", Callback = function(v) S.WalkSpeed = v end})
 MoveTab:CreateToggle({Name = "Noclip", CurrentValue = false, Flag = "NoclipToggle", Callback = function(v) S.NoClip = v end})
-MoveTab:CreateToggle({Name = "Бесконечный прыжок", CurrentValue = false, Flag = "InfJumpToggle", Callback = function(v) S.InfJump = v end})
+MoveTab:CreateToggle({Name = "Бесконечный прыжок (дабл-джамп)", CurrentValue = false, Flag = "InfJumpToggle", Callback = function(v) S.InfJump = v end})
 MoveTab:CreateToggle({Name = "Anti-Fling / Anti-Ragdoll", CurrentValue = true, Flag = "AntiFlingToggle", Callback = function(v) S.AntiFling = v end})
 
 MoveTab:CreateToggle({Name = "God Mode", CurrentValue = false, Flag = "GodModeToggle",
@@ -472,6 +524,18 @@ LocalPlayer.CharacterAdded:Connect(function()
     task.wait(0.5)
     if S.GodMode then local hum = getHumanoid(); if hum then hum.MaxHealth = math.huge; hum.Health = math.huge; hum.BreakJointsOnDeath = false end end
     local hrp = getHRP(); if hrp then lastGoodCF = hrp.CFrame end
+end)
+
+-- === INFINITE JUMP (JumpRequest) ===
+UserInputService.JumpRequest:Connect(function()
+    if S.InfJump then
+        local hum = getHumanoid()
+        if hum and hum.Health > 0 then
+            if hum.FloorMaterial == Enum.Material.Air then
+                pcall(function() hum:ChangeState(Enum.HumanoidStateType.Jumping) end)
+            end
+        end
+    end
 end)
 
 -- ============================================================
@@ -513,7 +577,6 @@ TpTab:CreateButton({Name = "Spider (Test Place)", Callback = function() tpToPlac
 TpTab:CreateButton({Name = "Winter", Callback = function() tpToPlace("Winter Place", 1930866268) end})
 TpTab:CreateButton({Name = "Inner Cloud", Callback = function() tpToPlace("Inner Cloud", 1930863474) end})
 
--- SERVER HOP
 TpTab:CreateDivider()
 TpTab:CreateSection("Server Hop")
 local function serverHop()
@@ -540,8 +603,10 @@ local function serverHop()
             end
             if #servers > 0 then
                 local code = [[loadstring(game:HttpGet("https://raw.githubusercontent.com/rapy-code/rapy-babft/main/Script.lua"))()]]
-                if queue_on_teleport then queue_on_teleport(code)
-                elseif syn and syn.queue_on_teleport then syn.queue_on_teleport(code) end
+                if getgenv().RapyAutoRun then
+                    if queue_on_teleport then queue_on_teleport(code)
+                    elseif syn and syn.queue_on_teleport then syn.queue_on_teleport(code) end
+                end
                 TeleportService:TeleportToPlaceInstance(537413528, servers[math.random(1, #servers)], LocalPlayer)
             else
                 RapyScript:Notify({Title = "RapyScript", Content = "Свободных серверов нет", Duration = 3})
@@ -736,20 +801,18 @@ end})
 GoldTab:CreateLabel("⚠️ Только локальный визуал. Сервер не видит.")
 
 -- ============================================================
--- ПОСТРОЙКИ (компактный AutoBuild)
+-- ПОСТРОЙКИ (AutoBuild v6)
 -- ============================================================
 local BuildTab = Window:CreateTab("Постройки", 4483362458)
-BuildTab:CreateSection("Компактный AutoBuild (мобильный)")
-BuildTab:CreateLabel("Маленькое окно с авто-масштабом под горизонтальный экран.")
-BuildTab:CreateLabel("Сохраняет блоки + связи (Weld/Hinge/Rope/Spring/Rod).")
+BuildTab:CreateSection("AutoBuild v6 (компактный)")
+BuildTab:CreateLabel("Сохраняет блоки + Attachment + Weld/Hinge/Rope/Spring/Rod/BallSocket.")
 
 local function getPlot()
     local p = workspace:FindFirstChild(LocalPlayer.Name)
-    if p then return p end
-    for _, d in ipairs(workspace:GetChildren()) do
-        if d:IsA("Model") or d:IsA("Folder") then
-            if d.Name:lower():find("plot") or d.Name:lower():find("boat") then return d end
-        end
+    if p and (p:IsA("Model") or p:IsA("Folder")) then return p end
+    for _, name in ipairs({"Plot","Boat","Base"}) do
+        local f = workspace:FindFirstChild(name)
+        if f then return f end
     end
     return workspace
 end
@@ -770,7 +833,6 @@ local function openCompactAutoBuild()
     local corner = Instance.new("UICorner", frame); corner.CornerRadius = UDim.new(0, 8)
     local stroke = Instance.new("UIStroke", frame); stroke.Color = Color3.fromRGB(252, 100, 1); stroke.Thickness = 1.5
 
-    -- авто-масштаб под горизонтальный телефон
     local scale = Instance.new("UIScale", gui)
     local vp = workspace.CurrentCamera.ViewportSize
     if vp.X < 700 then scale.Scale = 0.75 else scale.Scale = 1 end
@@ -824,18 +886,17 @@ local function openCompactAutoBuild()
     local function saveBuild()
         local name = nameBox.Text ~= "" and nameBox.Text or "mybuild"
         local plot = getPlot()
-        local originPart = getHRP()
-        local origin = originPart and originPart.CFrame or CFrame.new()
         local parts = {}
         local map = {}
         for _, d in ipairs(plot:GetDescendants()) do
-            if d:IsA("BasePart") and d ~= getHRP() and not d:IsDescendantOf(LocalPlayer.Character) then
+            if d:IsA("BasePart") and not d:IsDescendantOf(LocalPlayer.Character) and d ~= getHRP() then
                 map[d] = #parts + 1
+                local cf = {d.CFrame:GetComponents()}
                 table.insert(parts, {
                     Name = d.Name,
                     ClassName = d.ClassName,
-                    CFrame = (origin:ToObjectSpace(d.CFrame)),
-                    Size = d.Size,
+                    CFrame = cf,
+                    Size = {d.Size.X, d.Size.Y, d.Size.Z},
                     Color = {d.Color.R, d.Color.G, d.Color.B},
                     Material = d.Material.Name,
                     Transparency = d.Transparency,
@@ -844,37 +905,37 @@ local function openCompactAutoBuild()
                 })
             end
         end
+        local attachments = {}
+        for _, d in ipairs(plot:GetDescendants()) do
+            if d:IsA("Attachment") and map[d.Parent] then
+                table.insert(attachments, {
+                    PartIndex = map[d.Parent],
+                    Name = d.Name,
+                    CFrame = {d.CFrame:GetComponents()},
+                })
+            end
+        end
         local constraints = {}
         for _, d in ipairs(plot:GetDescendants()) do
-            if d:IsA("WeldConstraint") or d:IsA("HingeConstraint") or d:IsA("RopeConstraint") or d:IsA("SpringConstraint") or d:IsA("RodConstraint") then
-                local p0 = d:FindFirstChild("Part0") and d.Part0 or nil
-                local p1 = d:FindFirstChild("Part1") and d.Part1 or nil
-                if p0 and p1 and map[p0] and map[p1] then
-                    table.insert(constraints, {
-                        ClassName = d.ClassName,
-                        Name = d.Name,
-                        A = map[p0],
-                        B = map[p1],
-                        Length = d:IsA("RopeConstraint") and d.Length or nil,
-                        Restitution = d:IsA("RopeConstraint") and d.Restitution or nil,
-                        LimitsEnabled = d:IsA("HingeConstraint") and d.LimitsEnabled or nil,
-                        LowerAngle = d:IsA("HingeConstraint") and d.LowerAngle or nil,
-                        UpperAngle = d:IsA("HingeConstraint") and d.UpperAngle or nil,
-                    })
+            if d:IsA("WeldConstraint") then
+                if map[d.Part0] and map[d.Part1] then
+                    table.insert(constraints, {ClassName="WeldConstraint", Name=d.Name, Part0=map[d.Part0], Part1=map[d.Part1]})
                 end
-            elseif d:IsA("Attachment") then
-                local parentPart = d.Parent
-                if parentPart and map[parentPart] then
-                    table.insert(constraints, {
-                        ClassName = "Attachment",
-                        Name = d.Name,
-                        A = map[parentPart],
-                        CFrame = d.CFrame,
-                    })
+            elseif d:IsA("HingeConstraint") or d:IsA("RopeConstraint") or d:IsA("SpringConstraint") or d:IsA("RodConstraint") or d:IsA("BallSocketConstraint") then
+                local a0 = d:FindFirstChild("Attachment0")
+                local a1 = d:FindFirstChild("Attachment1")
+                if a0 and a1 and map[a0.Parent] and map[a1.Parent] then
+                    local c = {ClassName=d.ClassName, Name=d.Name, Part0=map[a0.Parent], Part1=map[a1.Parent], Att0=a0.Name, Att1=a1.Name}
+                    if d:IsA("RopeConstraint") then c.Length=d.Length; c.Restitution=d.Restitution
+                    elseif d:IsA("HingeConstraint") then c.LimitsEnabled=d.LimitsEnabled; c.LowerAngle=d.LowerAngle; c.UpperAngle=d.UpperAngle
+                    elseif d:IsA("SpringConstraint") then c.Stiffness=d.Stiffness; c.Damping=d.Damping; c.FreeLength=d.FreeLength
+                    elseif d:IsA("RodConstraint") then c.Length=d.Length
+                    end
+                    table.insert(constraints, c)
                 end
             end
         end
-        local data = {origin = {origin:GetComponents()}, parts = parts, constraints = constraints}
+        local data = {parts=parts, attachments=attachments, constraints=constraints}
         local folder = "RapyScript_BABFT"
         if not isfolder(folder) then makefolder(folder) end
         if writefile then
@@ -893,23 +954,16 @@ local function openCompactAutoBuild()
         local ok, data = pcall(function() return HttpService:JSONDecode(readfile(path)) end)
         if not ok or not data then return end
         local plot = getPlot()
-        local originPart = getHRP()
-        local origin = originPart and originPart.CFrame or CFrame.new()
         local created = {}
         for i, pdata in ipairs(data.parts or {}) do
             local part = Instance.new(pdata.ClassName)
             part.Name = pdata.Name
-            part.Size = pdata.Size
-            part.CFrame = origin * CFrame.new(pdata.CFrame[1], pdata.CFrame[2], pdata.CFrame[3])
-            -- CFrame components from JSON
-            if type(pdata.CFrame) == "table" and #pdata.CFrame == 12 then
-                part.CFrame = origin * CFrame.new(
-                    pdata.CFrame[1], pdata.CFrame[2], pdata.CFrame[3],
-                    pdata.CFrame[4], pdata.CFrame[5], pdata.CFrame[6], pdata.CFrame[7],
-                    pdata.CFrame[8], pdata.CFrame[9], pdata.CFrame[10], pdata.CFrame[11], pdata.CFrame[12]
-                )
+            local cf = pdata.CFrame
+            if type(cf) == "table" and #cf == 12 then
+                part.CFrame = CFrame.new(cf[1],cf[2],cf[3],cf[4],cf[5],cf[6],cf[7],cf[8],cf[9],cf[10],cf[11],cf[12])
             end
-            part.Color = Color3.new(pdata.Color[1], pdata.Color[2], pdata.Color[3])
+            if pdata.Size then part.Size = Vector3.new(pdata.Size[1], pdata.Size[2], pdata.Size[3]) end
+            if pdata.Color then part.Color = Color3.new(pdata.Color[1], pdata.Color[2], pdata.Color[3]) end
             part.Material = Enum.Material[pdata.Material] or Enum.Material.Plastic
             part.Transparency = pdata.Transparency or 0
             part.CanCollide = pdata.CanCollide ~= false
@@ -917,32 +971,52 @@ local function openCompactAutoBuild()
             part.Parent = plot
             created[i] = part
         end
-        for _, cdata in ipairs(data.constraints or {}) do
-            if cdata.ClassName == "Attachment" then
-                local parentPart = created[cdata.A]
-                if parentPart then
-                    local att = Instance.new("Attachment")
-                    att.Name = cdata.Name
-                    att.CFrame = CFrame.new(cdata.CFrame[1], cdata.CFrame[2], cdata.CFrame[3])
-                    att.Parent = parentPart
+        for _, adata in ipairs(data.attachments or {}) do
+            local part = created[adata.PartIndex]
+            if part then
+                local att = Instance.new("Attachment")
+                att.Name = adata.Name
+                local acf = adata.CFrame
+                if type(acf) == "table" and #acf == 12 then
+                    att.CFrame = CFrame.new(acf[1],acf[2],acf[3],acf[4],acf[5],acf[6],acf[7],acf[8],acf[9],acf[10],acf[11],acf[12])
                 end
-            else
-                local pA = created[cdata.A]
-                local pB = created[cdata.B]
-                if pA and pB then
-                    local con = Instance.new(cdata.ClassName)
-                    con.Name = cdata.Name or cdata.ClassName
-                    con.Part0 = pA
-                    con.Part1 = pB
-                    if cdata.ClassName == "RopeConstraint" then
-                        con.Length = cdata.Length or 5
-                        con.Restitution = cdata.Restitution or 0
-                    elseif cdata.ClassName == "HingeConstraint" then
-                        con.LimitsEnabled = cdata.LimitsEnabled == true
-                        con.LowerAngle = cdata.LowerAngle or -45
-                        con.UpperAngle = cdata.UpperAngle or 45
-                    end
+                att.Parent = part
+            end
+        end
+        for _, cdata in ipairs(data.constraints or {}) do
+            local p0 = created[cdata.Part0]
+            local p1 = created[cdata.Part1]
+            if p0 and p1 then
+                if cdata.ClassName == "WeldConstraint" then
+                    local con = Instance.new("WeldConstraint")
+                    con.Name = cdata.Name or "Weld"
+                    con.Part0 = p0
+                    con.Part1 = p1
                     con.Parent = plot
+                else
+                    local a0 = p0:FindFirstChild(cdata.Att0 or "")
+                    local a1 = p1:FindFirstChild(cdata.Att1 or "")
+                    if a0 and a1 then
+                        local con = Instance.new(cdata.ClassName)
+                        con.Name = cdata.Name or cdata.ClassName
+                        con.Attachment0 = a0
+                        con.Attachment1 = a1
+                        if cdata.ClassName == "RopeConstraint" then
+                            con.Length = cdata.Length or 5
+                            con.Restitution = cdata.Restitution or 0
+                        elseif cdata.ClassName == "HingeConstraint" then
+                            con.LimitsEnabled = cdata.LimitsEnabled == true
+                            con.LowerAngle = cdata.LowerAngle or -45
+                            con.UpperAngle = cdata.UpperAngle or 45
+                        elseif cdata.ClassName == "SpringConstraint" then
+                            con.Stiffness = cdata.Stiffness or 100
+                            con.Damping = cdata.Damping or 5
+                            con.FreeLength = cdata.FreeLength or 1
+                        elseif cdata.ClassName == "RodConstraint" then
+                            con.Length = cdata.Length or 5
+                        end
+                        con.Parent = plot
+                    end
                 end
             end
         end
@@ -951,9 +1025,7 @@ local function openCompactAutoBuild()
 
     makeBtn("Save", 6, 50, 56, Color3.fromRGB(40, 140, 70), saveBuild)
     makeBtn("Load", 66, 50, 56, Color3.fromRGB(40, 100, 180), loadBuild)
-    makeBtn("Close", 126, 50, 56, Color3.fromRGB(180, 50, 50), function()
-        gui:Destroy(); buildGui = nil
-    end)
+    makeBtn("Close", 126, 50, 56, Color3.fromRGB(180, 50, 50), function() gui:Destroy(); buildGui = nil end)
 end
 
 BuildTab:CreateButton({Name = "Открыть компактный AutoBuild", Callback = openCompactAutoBuild})
@@ -1014,36 +1086,53 @@ QuestTab:CreateButton({Name = "Сдать", Callback = function() finishQuest() 
 -- ============================================================
 local SetTab = Window:CreateTab("Настройки", 4483362458)
 SetTab:CreateToggle({Name = "Anti-Void", CurrentValue = true, Flag = "AntiVoid", Callback = function(v) S.AntiVoid = v end})
-SetTab:CreateToggle({Name = "Автозапуск скрипта (после телепорта)", CurrentValue = true, Flag = "AutoRun", Callback = function(v) S.AutoRun = v; applyAutoRun() end})
+SetTab:CreateToggle({Name = "Автозапуск скрипта (после телепорта)", CurrentValue = getgenv().RapyAutoRun, Flag = "AutoRun", Callback = function(v)
+    setAutoRun(v)
+end})
 SetTab:CreateButton({Name = "Сохранить и включить автозапуск", Callback = function()
-    S.AutoRun = true
-    applyAutoRun()
-    pcall(function() RapyScript:SaveConfiguration() end)
+    setAutoRun(true)
     RapyScript:Notify({Title = "RapyScript", Content = "Автозапуск включён", Duration = 3})
+end})
+SetTab:CreateButton({Name = "Выключить автозапуск", Callback = function()
+    setAutoRun(false)
+    RapyScript:Notify({Title = "RapyScript", Content = "Автозапуск выключен", Duration = 3})
 end})
 SetTab:CreateButton({Name = "Показать/Скрыть магазин", Callback = function() if shopGui then shopGui.Enabled = not shopGui.Enabled end end})
 
 SetTab:CreateDivider()
-SetTab:CreateSection("Конфиги (список)")
+SetTab:CreateSection("Конфиги (таблица)")
 
-local CONFIG_FOLDER = "RapyScript_BABFT"
+local CONFIG_FILE = "RapyScript_BABFT/configs.json"
 local configInput, configList
+local Configs = {}
 
-local function getConfigs()
-    local list = {}
+local function loadConfigsFromFile()
+    Configs = {}
     pcall(function()
-        if listfiles then
-            if not isfolder(CONFIG_FOLDER) then makefolder(CONFIG_FOLDER) end
-            for _, f in ipairs(listfiles(CONFIG_FOLDER)) do
-                local name = tostring(f):match("([^/\\]+)%.json$")
-                if name then table.insert(list, name) end
-            end
+        if isfile and isfile(CONFIG_FILE) then
+            local data = HttpService:JSONDecode(readfile(CONFIG_FILE))
+            if type(data) == "table" then Configs = data end
         end
     end)
+end
+
+local function saveConfigsToFile()
+    pcall(function()
+        if not isfolder("RapyScript_BABFT") then makefolder("RapyScript_BABFT") end
+        writefile(CONFIG_FILE, HttpService:JSONEncode(Configs))
+    end)
+end
+
+local function getConfigNames()
+    local list = {}
+    for k in pairs(Configs) do table.insert(list, k) end
+    table.sort(list)
     return list
 end
 
-local function applyLoadedConfig()
+local function applyConfig(data)
+    for k, v in pairs(data) do if S[k] ~= nil then S[k] = v end end
+    -- применяем
     pcall(function()
         if S.Fullbright then
             Lighting.Ambient = Color3.fromRGB(178,178,178)
@@ -1057,45 +1146,56 @@ local function applyLoadedConfig()
         if S.FOVEnabled then workspace.CurrentCamera.FieldOfView = S.FOV end
         if S.TimeEnabled then Lighting.ClockTime = S.TimeValue end
         local hum = getHumanoid()
-        if hum and S.GodMode then hum.MaxHealth = math.huge; hum.Health = math.huge; hum.BreakJointsOnDeath = false end
-        if hum and S.Speed then hum.WalkSpeed = S.WalkSpeed end
+        if hum then
+            if S.GodMode then hum.MaxHealth = math.huge; hum.Health = math.huge; hum.BreakJointsOnDeath = false end
+            if S.Speed then hum.WalkSpeed = S.WalkSpeed end
+        end
+        if S.WaterGod then
+            for _, d in ipairs(workspace:GetDescendants()) do
+                if d:IsA("BasePart") and d.Name:lower():find("water") then pcall(function() d.CanTouch = false; d.CanCollide = false end) end
+            end
+        end
     end)
 end
 
 local function saveConfig(name)
     if not name or #name == 0 then return end
-    pcall(function()
-        if writefile then
-            if not isfolder(CONFIG_FOLDER) then makefolder(CONFIG_FOLDER) end
-            writefile(CONFIG_FOLDER .. "/" .. name .. ".json", HttpService:JSONEncode(S))
-        end
-    end)
-    pcall(function() configList:Refresh(getConfigs()) end)
-    RapyScript:Notify({Title = "RapyScript", Content = "Сохранено: " .. name, Duration = 2})
+    Configs[name] = {}
+    for k, v in pairs(S) do Configs[name][k] = v end
+    saveConfigsToFile()
+    pcall(function() configList:Refresh(getConfigNames(), true) end)
+    RapyScript:Notify({Title = "RapyScript", Content = "Конфиг сохранён: " .. name, Duration = 2})
 end
 
 local function loadConfig(name)
     if not name or #name == 0 then return end
-    pcall(function()
-        if readfile then
-            local content = readfile(CONFIG_FOLDER .. "/" .. name .. ".json")
-            local data = HttpService:JSONDecode(content)
-            for k, v in pairs(data) do if S[k] ~= nil then S[k] = v end end
-        end
-    end)
-    applyLoadedConfig()
-    RapyScript:Notify({Title = "RapyScript", Content = "Загружено: " .. name, Duration = 2})
+    local data = Configs[name]
+    if not data then RapyScript:Notify({Title = "RapyScript", Content = "Конфиг не найден: " .. name, Duration = 2}); return end
+    applyConfig(data)
+    RapyScript:Notify({Title = "RapyScript", Content = "Конфиг загружен: " .. name, Duration = 2})
 end
 
+loadConfigsFromFile()
+
 configInput = SetTab:CreateInput({Name = "Имя конфига", PlaceholderText = "myconfig", RemoveTextAfterFocusLost = false})
-configList = SetTab:CreateDropdown({Name = "Список конфигов", Options = getConfigs(), CurrentOption = {}})
+configList = SetTab:CreateDropdown({Name = "Список конфигов", Options = getConfigNames(), CurrentOption = {}, Flag = "ConfigList"})
 
 SetTab:CreateButton({Name = "Создать/Сохранить", Callback = function() saveConfig(configInput and configInput.Text or "") end})
 SetTab:CreateButton({Name = "Загрузить выбранный", Callback = function()
     local opt = configList and configList.CurrentOption
     loadConfig(type(opt) == "table" and opt[1] or opt)
 end})
-SetTab:CreateButton({Name = "Обновить список", Callback = function() configList:Refresh(getConfigs()) end})
+SetTab:CreateButton({Name = "Удалить выбранный", Callback = function()
+    local opt = configList and configList.CurrentOption
+    local name = type(opt) == "table" and opt[1] or opt
+    if name and Configs[name] then
+        Configs[name] = nil
+        saveConfigsToFile()
+        pcall(function() configList:Refresh(getConfigNames(), true) end)
+        RapyScript:Notify({Title = "RapyScript", Content = "Удалён: " .. name, Duration = 2})
+    end
+end})
+SetTab:CreateButton({Name = "Обновить список", Callback = function() loadConfigsFromFile(); configList:Refresh(getConfigNames(), true) end})
 
 -- ============================================================
 -- ESP
@@ -1118,21 +1218,9 @@ Players.PlayerAdded:Connect(createESP)
 Players.PlayerRemoving:Connect(removeESP)
 
 -- ============================================================
--- ОСНОВНОЙ ЦИКЛ (InfJump + AntiFling + ESP + AutoChest + AutoBuy)
+-- ОСНОВНОЙ ЦИКЛ
 -- ============================================================
 RunService.RenderStepped:Connect(function()
-    -- Infinite Jump
-    if S.InfJump then
-        local hum = getHumanoid()
-        if hum and hum.Health > 0 then
-            local state = hum:GetState()
-            if state ~= Enum.HumanoidStateType.Jumping and state ~= Enum.HumanoidStateType.Freefall then
-                pcall(function() hum:ChangeState(Enum.HumanoidStateType.Jumping) end)
-            end
-        end
-    end
-
-    -- Anti-Fling
     if S.AntiFling and LocalPlayer.Character then
         local hrp = getHRP()
         local hum = getHumanoid()
