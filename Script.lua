@@ -543,7 +543,7 @@ PlayersTab:CreateToggle({Name = "Наблюдать (камера)", CurrentValu
                 local char = selectedPlayer and selectedPlayer.Character
                 local head = char and char:FindFirstChild("Head")
                 if head then workspace.CurrentCamera.CFrame = CFrame.new(head.Position - head.CFrame.LookVector * 8 + Vector3.new(0, 3, 0), head.Position) end
-            end)
+            end
         end
     end})
 PlayersTab:CreateButton({Name = "Остановить наблюдение", Callback = function() if spectateConn then spectateConn:Disconnect(); spectateConn = nil end RapyScript:Notify({Title = "RapyScript", Content = "Наблюдение стоп", Duration = 2}) end})
