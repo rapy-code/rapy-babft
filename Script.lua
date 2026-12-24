@@ -1,5 +1,5 @@
 -- RapyScript v7.2 | BABFT FULL | TG: @mctirs_fnaf
-local V = "kill"
+local V = "cases"
 
 -- === Загрузка Rayfield с зеркалом + fallback ===
 local RS = nil
@@ -67,7 +67,7 @@ local wwPart, bBV, bRoot, cham = nil, nil, nil, nil
 local fpsList, origShadows = {}, L.GlobalShadows
 local UI = {}
 
--- Pine Tree (Guard Scripts) — ищем ТОЛЬКО по имени
+-- Pine Tree (Guard Scripts) — ищем отдельно, НЕ трогаем в findShop
 local pineGui = nil
 local function findPineGui()
     if pineGui and pineGui.Parent then return pineGui end
@@ -79,25 +79,47 @@ local function findPineGui()
                     if n:find("pine") or n:find("tree") or n:find("guard") then
                         pineGui = g; return g
                     end
+                    for _, d in ipairs(g:GetDescendants()) do
+                        if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("ImageLabel") or d:IsA("ImageButton") then
+                            local ok, txt = pcall(function() return d.Text end)
+                            if ok and type(txt)=="string" then
+                                local tl = txt:lower()
+                                if tl:find("pine") or tl:find("ёлка") or tl:find("елка") or tl:find("tree") then
+                                    pineGui = g; return g
+                                end
+                            end
+                        end
+                    end
                 end
             end
         end
     end
 end
 
--- Скрыть только окно Pine Tree (крупные Frame), иконку оставить
+-- Скрыть всё, кроме иконки и её родителей
 local function hidePineWindowOnly(gui)
     if not gui then return end
+    local icon = nil
     for _, d in ipairs(gui:GetDescendants()) do
-        if d:IsA("Frame") and d ~= gui then
-            if d.Size.X.Offset > 200 or d.Size.Y.Offset > 200 then
-                d.Visible = false
+        if d:IsA("ImageButton") or d:IsA("TextButton") then
+            icon = d; break
+        end
+    end
+    for _, d in ipairs(gui:GetDescendants()) do
+        if d ~= icon and (d:IsA("Frame") or d:IsA("ScrollingFrame") or d:IsA("CanvasGroup") or d:IsA("TextLabel") or d:IsA("ImageLabel") or d:IsA("TextButton") or d:IsA("ImageButton")) then
+            local isParentOfIcon = false
+            if icon then
+                local p = icon.Parent
+                while p and p ~= gui do
+                    if p == d then isParentOfIcon = true; break end
+                    p = p.Parent
+                end
             end
+            if not isParentOfIcon then pcall(function() d.Visible = false end) end
         end
     end
 end
 
--- Сделать иконку Pine Tree перетаскиваемой
 local function makePineDraggable(gui)
     if not gui then return end
     local btn = nil
@@ -183,28 +205,25 @@ end
 
 local function isOurs(n) return n and (n=="RapyScript" or n=="Rayfield" or n:find("Rapy")~=nil or n:find("Rayfield")~=nil) end
 
+-- findShop: ТОЛЬКО игровое меню (исключаем Pine Tree / Guard)
 local function findShop()
     for _, c in ipairs({LP:FindFirstChild("PlayerGui"), CG}) do
         if c then
             for _, g in ipairs(c:GetChildren()) do
                 if g:IsA("ScreenGui") and not isOurs(g.Name) then
                     local gn = g.Name:lower()
-                    if gn:find("shop") or gn:find("store") or gn:find("pine") or gn:find("магаз") then
-                        return g
-                    end
-                    local hasShopText, hasTextBox = false, false
-                    for _, d in ipairs(g:GetDescendants()) do
-                        if d:IsA("TextBox") then hasTextBox = true end
-                        if d:IsA("TextLabel") or d:IsA("TextButton") then
-                            local t = tostring(d.Text):lower()
-                            if t:find("pinetree") or t:find("pine tree") or t:find("buy pine")
-                               or t:find("pine") or t:find("ёлки") or t:find("елки")
-                               or t:find("shop") or t:find("магазин") or t:find("купить") then
-                                hasShopText = true
+                    local isPine = gn:find("pine") or gn:find("tree") or gn:find("guard")
+                    if not isPine then
+                        local hasBuy, hasBox = false, false
+                        for _, d in ipairs(g:GetDescendants()) do
+                            if d:IsA("TextBox") then hasBox = true end
+                            if d:IsA("TextButton") then
+                                local tl = tostring(d.Text):lower()
+                                if tl:find("buy") or tl:find("купить") then hasBuy = true end
                             end
                         end
+                        if hasBuy and hasBox then return g end
                     end
-                    if hasShopText and hasTextBox then return g end
                 end
             end
         end
@@ -520,7 +539,7 @@ ST:CreateButton({Name="Купить ёлки", Callback=function()
         if shopGui then
             for _, d in ipairs(shopGui:GetDescendants()) do
                 if d:IsA("TextBox") then shopBox=d
-                elseif d:IsA("TextButton") then local tl=tostring(d.Text):lower(); if tl:find("buy") or tl:find("pine") or tl:find("купить") or tl:find("ёлк") or tl:find("елк") then shopBtn=d end end
+                elseif d:IsA("TextButton") then local tl=tostring(d.Text):lower(); if tl:find("buy") or tl:find("купить") then shopBtn=d end end
             end
         end
     end
@@ -1092,23 +1111,23 @@ end)
 
 -- ============================================================
 -- ЗАГРУЗКА МАГАЗИНА + PINE TREE (Guard Scripts)
--- Pine Tree: АВТОСКРЫТИЕ окна при загрузке, иконка остаётся и таскается
--- shopGui (игровое меню) — НЕ ТРОГАЕМ
+-- Pine Tree: АВТОСКРЫТИЕ окна при загрузке, иконка таскается
+-- shopGui: НЕ ТРОГАЕМ
 -- ============================================================
 task.spawn(function()
     if UNLOADED then return end
 
     pcall(function() loadstring(game:HttpGet('https://guardscripts.com/loader/script?id=g_09dafbcd', true))() end)
 
+    -- Pine Tree: бесконечный поиск, пока не найдём → скрыть окно + иконка таскается
     task.spawn(function()
-        for _ = 1, 60 do
-            task.wait(0.5)
-            if UNLOADED then break end
+        while not UNLOADED do
+            task.wait(1)
             local g = findPineGui()
             if g then
                 hidePineWindowOnly(g)
                 makePineDraggable(g)
-                RS:Notify({Title="RapyScript", Content="Pine Tree: окно скрыто автоматически, иконка активна", Duration=2})
+                RS:Notify({Title="RapyScript", Content="Pine Tree: окно скрыто, иконка активна", Duration=2})
                 break
             end
         end
@@ -1129,7 +1148,7 @@ task.spawn(function()
         if d:IsA("TextBox") then shopBox = d
         elseif d:IsA("TextButton") then
             local tl = tostring(d.Text):lower()
-            if tl:find("buy") or tl:find("pine") or tl:find("купить") or tl:find("ёлк") or tl:find("елк") then
+            if tl:find("buy") or tl:find("купить") then
                 shopBtn = d
             end
         end
@@ -1153,7 +1172,7 @@ task.spawn(function()
                     if d:IsA("TextBox") then shopBox = d
                     elseif d:IsA("TextButton") then
                         local tl = tostring(d.Text):lower()
-                        if tl:find("buy") or tl:find("pine") or tl:find("купить") or tl:find("ёлк") or tl:find("елк") then
+                        if tl:find("buy") or tl:find("купить") then
                             shopBtn = d
                         end
                     end
