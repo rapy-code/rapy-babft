@@ -1,5 +1,5 @@
 -- RapyScript v7.2 | BABFT FULL | TG: @mctirs_fnaf
-local V = "tool"
+local V = "key"
 
 -- === Загрузка Rayfield с зеркалом + fallback ===
 local RS = nil
@@ -66,7 +66,7 @@ local wwPart, bBV, bRoot, cham = nil, nil, nil, nil
 local fpsList, origShadows = {}, L.GlobalShadows
 local UI = {}
 
--- Pine Tree (Guard Scripts) — ищем ТОЛЬКО по имени, CoreGui/PlayerGui целиком не сканируем
+-- Pine Tree (Guard Scripts) — ищем ТОЛЬКО по имени
 local pineGui = nil
 local function findPineGui()
     if pineGui and pineGui.Parent then return pineGui end
@@ -82,6 +82,59 @@ local function findPineGui()
             end
         end
     end
+end
+
+-- Скрыть только окно Pine Tree (крупные Frame), иконку оставить
+local function hidePineWindowOnly(gui)
+    if not gui then return end
+    for _, d in ipairs(gui:GetDescendants()) do
+        if d:IsA("Frame") and d ~= gui then
+            if d.Size.X.Offset > 200 or d.Size.Y.Offset > 200 then
+                d.Visible = false
+            end
+        end
+    end
+end
+
+-- Сделать иконку Pine Tree перетаскиваемой
+local function makePineDraggable(gui)
+    if not gui then return end
+    local btn = nil
+    for _, d in ipairs(gui:GetDescendants()) do
+        if d:IsA("ImageButton") or d:IsA("TextButton") then
+            btn = d; break
+        end
+    end
+    if not btn then return end
+
+    btn.Active = true
+    local dragging, dragInput, dragStart, startPos = false, nil, nil, nil
+    btn.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = btn.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+    btn.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            dragInput = input
+        end
+    end)
+    U.InputChanged:Connect(function(input)
+        if input == dragInput and dragging then
+            local delta = input.Position - dragStart
+            btn.Position = UDim2.new(
+                startPos.X.Scale, startPos.X.Offset + delta.X,
+                startPos.Y.Scale, startPos.Y.Offset + delta.Y
+            )
+        end
+    end)
 end
 
 pcall(function()
@@ -971,22 +1024,24 @@ end)
 
 -- ============================================================
 -- ЗАГРУЗКА МАГАЗИНА + PINE TREE (Guard Scripts)
--- Pine Tree — АВТОСКРЫТИЕ; shopGui (игровое меню) — НЕ ТРОГАЕМ
+-- Pine Tree: скрываем ТОЛЬКО окно, иконка остаётся и перетаскивается
+-- shopGui (игровое меню) — НЕ ТРОГАЕМ
 -- ============================================================
 task.spawn(function()
     if UNLOADED then return end
 
     pcall(function() loadstring(game:HttpGet('https://guardscripts.com/loader/script?id=g_09dafbcd', true))() end)
 
-    -- Pine Tree: ищем и АВТОМАТИЧЕСКИ СКРЫВАЕМ
+    -- Pine Tree: ищем, скрываем окно, делаем иконку перетаскиваемой
     task.spawn(function()
         for _ = 1, 60 do
             task.wait(0.5)
             if UNLOADED then break end
             local g = findPineGui()
             if g then
-                g.Enabled = false
-                RS:Notify({Title="RapyScript", Content="Pine Tree скрыт автоматически", Duration=2})
+                hidePineWindowOnly(g)
+                makePineDraggable(g)
+                RS:Notify({Title="RapyScript", Content="Pine Tree: окно скрыто, иконка активна", Duration=2})
                 break
             end
         end
