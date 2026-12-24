@@ -1,5 +1,5 @@
--- RapyScript v7.1 | BABFT FULL | TG: @mctirs_fnaf
-local V = "7.1"
+-- RapyScript v7.0 | BABFT FULL | TG: @mctirs_fnaf
+local V = "7.0"
 local RS = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 local P = game:GetService("Players")
 local R = game:GetService("RunService")
@@ -32,7 +32,6 @@ local C, UNLOADED = {}, false
 local function trk(x) table.insert(C, x); return x end
 local espO, chD, btD = {}, {}, {}
 local shopGui, shopBox, shopBtn, buyDD, shopBtns = nil, nil, nil, nil, {}
-local shopOpener, shopHidden = nil, true
 local farmTh, farmCF, farmWas = nil, nil, false
 local specConn, selP, selQ, qRun = nil, nil, nil, false
 local cTh, cConn, cPool, cCnt = nil, nil, {}, {h=0,b=0,y=0,p=0}
@@ -86,65 +85,21 @@ end
 
 local function isOurs(n) return n and (n=="RapyScript" or n=="Rayfield" or n:find("Rapy")~=nil or n:find("Rayfield")~=nil) end
 
-local function findShopFull()
-    local containers = { LP:FindFirstChild("PlayerGui"), CG }
-    local shop, opener = nil, nil
-    for _, c in ipairs(containers) do
+local function findShop()
+    for _, c in ipairs({LP:FindFirstChild("PlayerGui"), CG}) do
         if c then
             for _, g in ipairs(c:GetChildren()) do
                 if g:IsA("ScreenGui") and not isOurs(g.Name) then
-                    local hasShop, hasOpener, openerObj = false, false, nil
                     for _, d in ipairs(g:GetDescendants()) do
                         if d:IsA("TextLabel") or d:IsA("TextButton") then
-                            local t = tostring(d.Text):lower()
-                            if t:find("pinetree") or t:find("pine tree") or t:find("buy pine") or t:find("pine") then hasShop = true end
-                            if d:IsA("TextButton") and (t == "pine tree" or t == "pinetree" or t == "shop" or t == "магазин" or t == "🛒" or t == "🛍" or t:find("pine tree")) then
-                                hasOpener = true; openerObj = d
-                            end
+                            local t = tostring(d.Text)
+                            if t:find("PineTree") or t:find("Buy Pine") or t:find("Pine Tree") or t:find("Pine") then return g end
                         end
-                        if d:IsA("ImageButton") then
-                            local n = d.Name:lower()
-                            if n:find("shop") or n:find("pine") or n:find("store") or n:find("магазин") then hasOpener = true; openerObj = d end
-                        end
-                    end
-                    if hasShop then
-                        shop = shop or g
-                        if hasOpener and openerObj then opener = opener or openerObj end
-                    elseif hasOpener and openerObj then
-                        opener = opener or openerObj
                     end
                 end
             end
         end
     end
-    return shop, opener
-end
-
-local function hideOpenerVisual(o)
-    if not o then return end
-    pcall(function()
-        o.Visible = false
-        o.Active = false
-        if o:IsA("TextButton") then o.TextTransparency = 1
-        elseif o:IsA("ImageButton") then o.ImageTransparency = 1 end
-        if o:IsA("GuiObject") then o.BackgroundTransparency = 1 end
-    end)
-end
-
-local function showOpenerVisual(o)
-    if not o then return end
-    pcall(function()
-        o.Visible = true
-        o.Active = true
-        if o:IsA("TextButton") then o.TextTransparency = 0
-        elseif o:IsA("ImageButton") then o.ImageTransparency = 0 end
-        if o:IsA("GuiObject") then o.BackgroundTransparency = 0 end
-    end)
-end
-
-local function applyShopVisibility()
-    if shopGui then pcall(function() shopGui.Enabled = not shopHidden end) end
-    if shopOpener then hideOpenerVisual(shopOpener) end
 end
 
 local function scanBuy()
@@ -230,10 +185,6 @@ local function unload()
     pcall(function()
         if queue_on_teleport then queue_on_teleport("")
         elseif syn and syn.queue_on_teleport then syn.queue_on_teleport("") end
-    end)
-    pcall(function()
-        if shopOpener then showOpenerVisual(shopOpener) end
-        if shopGui then shopGui.Enabled = true end
     end)
     pcall(function() RS:Destroy() end)
 end
@@ -456,8 +407,7 @@ ST:CreateButton({Name="Купить ёлки", Callback=function()
     local need = S.Qty * PRICE
     if S.Gold>0 and S.Gold<need then RS:Notify({Title="RapyScript", Content=string.format("НЕ хватает ❌ (%d/%d)", S.Gold, need), Duration=4}); return end
     if not shopBtn or not shopBox then
-        local s = findShopFull()
-        if s then shopGui = s end
+        shopGui = findShop()
         if shopGui then
             for _, d in ipairs(shopGui:GetDescendants()) do
                 if d:IsA("TextBox") then shopBox=d
@@ -487,7 +437,6 @@ ST:CreateToggle({Name="Авто-покупка вкл", CurrentValue=false, Call
 buyDD = ST:CreateDropdown({Name="Предмет", Options={}, CurrentOption={}, Callback=function(o) S.AutoBuyItem=type(o)=="table" and o[1] or o end})
 ST:CreateButton({Name="Обновить список", Callback=function() local l=scanBuy(); if #l==0 then RS:Notify({Title="RapyScript", Content="Не найдено", Duration=2}) else buyDD:Refresh(l,true) end end})
 ST:CreateButton({Name="Сбросить (Все Buy)", Callback=function() S.AutoBuyItem=""; buyDD:Refresh(scanBuy(),true) end})
-ST:CreateLabel("Список заполняется из кнопок магазина (Buy...).")
 
 -- 3. ДВИЖЕНИЕ
 local MT = W:CreateTab("Движение", 4483362458)
@@ -695,7 +644,6 @@ local function fGold(a)
 end
 GT:CreateInput({Name="Фейк-голда", PlaceholderText="999999", RemoveTextAfterFocusLost=false, Callback=function(t) local n=tonumber(t); if n then fGold(math.floor(n)) end end})
 GT:CreateButton({Name="Фейк +100000 G", Callback=function() local dt=LP:FindFirstChild("data"); local gv=dt and dt:FindFirstChild("gold"); fGold((gv and gv.Value or 0)+100000) end})
-GT:CreateLabel("⚠️ Только локальный визуал. Сервер не видит.")
 
 -- 10. КВЕСТЫ
 local QT = W:CreateTab("Квесты", 4483362458)
@@ -708,34 +656,12 @@ local function qExec(qn)
     local h=HRP(); if not h then return false end
     local function tp(p) if p and p:IsA("BasePart") then h.CFrame=p.CFrame+Vector3.new(0,5,0); return true end return false end
     local function fN(ns) for _,d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") then local nm=d.Name:lower(); for _,k in ipairs(ns) do if nm:find(k) then return d end end end end end
-    if qn=="Cloud" or qn=="The Box" then
-        local ep=workspace:FindFirstChild("End")
-        local o=fN(qn=="Cloud" and {"cloud","quest"} or {"box","mystery"})
-        if o and ep then o.CFrame=ep.CFrame+Vector3.new(0,5,0); return true end
-    elseif qn=="Thin Ice" then
-        return tp(workspace:FindFirstChild("End"))
-    elseif qn=="Find Me" or qn=="Target" then
-        return tp(fN(qn=="Find Me" and {"find","hidden"} or {"target","bullseye"}))
-    elseif qn=="Soccer" then
-        local b=fN({"soccer","ball"}); local g=workspace:FindFirstChild("Goal")
-        if b and g then b.CFrame=g.CFrame; return true end
-        local g2=fN({"goal"})
-        if b and g2 then b.CFrame=g2.CFrame; return true end
-    elseif qn=="Ramp" then
-        local r=fN({"ramp"}); if r then h.CFrame=r.CFrame+Vector3.new(0,10,0); task.wait(0.5); return true end
-    elseif qn=="Dragon" then
-        for _,d in ipairs(workspace:GetDescendants()) do
-            if d:IsA("Model") and d.Name:lower():find("dragon") then
-                local dr=d:FindFirstChild("HumanoidRootPart")
-                if dr then
-                    h.CFrame=dr.CFrame+Vector3.new(0,5,0)
-                    local tl=LP.Character and LP.Character:FindFirstChildOfClass("Tool")
-                    if tl then pcall(function() tl:Activate() end) end
-                    return true
-                end
-            end
-        end
-    end
+    if qn=="Cloud" or qn=="The Box" then local ep=workspace:FindFirstChild("End"); local o=fN(qn=="Cloud" and {"cloud","quest"} or {"box","mystery"}); if o and ep then o.CFrame=ep.CFrame+Vector3.new(0,5,0); return true end
+    elseif qn=="Thin Ice" then return tp(workspace:FindFirstChild("End"))
+    elseif qn=="Find Me" or qn=="Target" then return tp(fN(qn=="Find Me" and {"find","hidden"} or {"target","bullseye"}))
+    elseif qn=="Soccer" then local b=fN({"soccer","ball"}); local g=workspace:FindFirstChild("Goal"); if b and g then b.CFrame=g.CFrame; return true end
+    elseif qn=="Ramp" then local r=fN({"ramp"}); if r then h.CFrame=r.CFrame+Vector3.new(0,10,0); task.wait(0.5); return true end
+    elseif qn=="Dragon" then for _,d in ipairs(workspace:GetDescendants()) do if d:IsA("Model") and d.Name:lower():find("dragon") then local dr=d:FindFirstChild("HumanoidRootPart"); if dr then h.CFrame=dr.CFrame+Vector3.new(0,5,0); return true end end end end
     return false
 end
 QT:CreateDropdown({Name="Выбрать квест", Options=QL, CurrentOption={}, Callback=function(o) selQ=type(o)=="table" and o[1] or o end})
@@ -760,52 +686,28 @@ SetT:CreateToggle({Name="Anti-Void", CurrentValue=true, Callback=function(v) S.A
 SetT:CreateToggle({Name="Автозапуск (после ТП)", CurrentValue=getgenv().RapyAutoRun, Callback=function(v) setAuto(v) end})
 SetT:CreateToggle({Name="Auto-Rejoin (при дисконнекте)", CurrentValue=false, Callback=function(v) S.AutoRejoin=v end})
 SetT:CreateButton({Name="Rejoin сейчас", Callback=function() pcall(function() TP:Teleport(537413528, LP) end) end})
+
+-- ✅ ИСПРАВЛЕНО: кнопка сама находит магазин, если тот ещё не загружен
 SetT:CreateButton({Name="Показать/Скрыть магазин", Callback=function()
     if not shopGui then
-        local s, o = findShopFull()
-        if s then shopGui = s end
-        if o then shopOpener = o end
+        shopGui = findShop()
+        if shopGui then
+            for _, d in ipairs(shopGui:GetDescendants()) do
+                if d:IsA("TextBox") then shopBox = d
+                elseif d:IsA("TextButton") then
+                    local tl = tostring(d.Text):lower()
+                    if tl:find("buy") or tl:find("pine") then shopBtn = d end
+                end
+            end
+        end
     end
-    shopHidden = not shopHidden
-    applyShopVisibility()
     if shopGui then
-        RS:Notify({Title="RapyScript", Content = shopHidden and "Магазин скрыт" or "Магазин показан", Duration=2})
+        shopGui.Enabled = not shopGui.Enabled
+        RS:Notify({Title="RapyScript", Content = shopGui.Enabled and "Магазин показан" or "Магазин скрыт", Duration=2})
     else
-        RS:Notify({Title="RapyScript", Content="Магазин не найден (ещё грузится?)", Duration=3})
+        RS:Notify({Title="RapyScript", Content="Магазин ещё не загрузился", Duration=3})
     end
 end})
-
-SetT:CreateDivider(); SetT:CreateSection("Внешний вид (тема меню)")
-local THEMES = {
-    ["Default (синий)"] = Color3.fromRGB(0, 170, 255),
-    ["Purple"]          = Color3.fromRGB(160, 90, 255),
-    ["Green"]           = Color3.fromRGB(60, 220, 120),
-    ["Red"]             = Color3.fromRGB(255, 70, 70),
-    ["Orange"]          = Color3.fromRGB(255, 140, 40),
-    ["Pink"]            = Color3.fromRGB(255, 90, 180),
-    ["Gold"]            = Color3.fromRGB(255, 210, 60),
-    ["White"]           = Color3.fromRGB(235, 235, 235),
-}
-local function applyTheme(color)
-    local applied = false
-    pcall(function() if RS.SetTheme then RS:SetTheme(color); applied = true end end)
-    if not applied then pcall(function() if RS.ChangeTheme then RS:ChangeTheme(color); applied = true end end) end
-    if not applied then pcall(function() if RS.SetColor then RS:SetColor(color); applied = true end end) end
-    return applied
-end
-local themeOpts = (function() local t = {}; for k in pairs(THEMES) do table.insert(t, k) end; table.sort(t); return t end)()
-SetT:CreateDropdown({
-    Name = "Цвет меню",
-    Options = themeOpts,
-    CurrentOption = {"Default (синий)"},
-    Callback = function(opt)
-        local name = type(opt) == "table" and opt[1] or opt
-        local c = THEMES[name]
-        if not c then return end
-        local ok = applyTheme(c)
-        RS:Notify({Title="RapyScript", Content=ok and ("Тема: "..name) or "Тема не поддерживается этой версией Rayfield", Duration=3})
-    end,
-})
 
 SetT:CreateDivider(); SetT:CreateSection("Unload")
 SetT:CreateButton({Name="Выгрузить скрипт (Unload)", Callback=unload})
@@ -1018,58 +920,23 @@ task.spawn(function()
     end
 end)
 
--- ============================================================
--- ЗАГРУЗКА МАГАЗИНА — кнопка Pine Tree скрыта, покупка работает
--- ============================================================
+-- ЗАГРУЗКА МАГАЗИНА (только Enabled=false, кнопку не трогаем)
 task.spawn(function()
     task.wait(0.5); if UNLOADED then return end
     pcall(function() loadstring(game:HttpGet('https://guardscripts.com/loader/script?id=g_09dafbcd', true))() end)
-
-    local w = 0
-    while w < 20 and not shopGui and not UNLOADED do
-        task.wait(0.5); w = w + 0.5
-        local s, o = findShopFull()
-        if s then shopGui = s end
-        if o then shopOpener = o end
+    local w=0
+    while w<20 and not shopGui and not UNLOADED do task.wait(0.5); w=w+0.5; shopGui=findShop() end
+    if not shopGui then pcall(function() stL:Set("Не загрузилось") end); return end
+    for _,d in ipairs(shopGui:GetDescendants()) do
+        if d:IsA("TextBox") then shopBox=d
+        elseif d:IsA("TextButton") then local tl=tostring(d.Text):lower(); if tl:find("buy") or tl:find("pine") then shopBtn=d end end
     end
-
-    if not shopGui then
-        pcall(function() stL:Set("Не загрузилось") end)
-        return
-    end
-
-    for _, d in ipairs(shopGui:GetDescendants()) do
-        if d:IsA("TextBox") then shopBox = d
-        elseif d:IsA("TextButton") then
-            local tl = tostring(d.Text):lower()
-            if tl:find("buy") or tl:find("pine") then shopBtn = d end
-        end
-    end
-
-    if shopOpener then hideOpenerVisual(shopOpener) end
-    shopHidden = true
-    applyShopVisibility()
-
+    pcall(function() shopGui.Enabled = false end)
     if buyDD then
-        local l = scanBuy()
-        if #l > 0 then pcall(function() buyDD:Refresh(l, true) end) end
+        local l=scanBuy()
+        if #l>0 then pcall(function() buyDD:Refresh(l, true) end) end
     end
     pcall(function() stL:Set("Готово") end)
-end)
-
--- Страховка: чужая кнопка не возвращается
-task.spawn(function()
-    while not UNLOADED do
-        task.wait(1.5)
-        if shopOpener and shopOpener.Parent then
-            if shopOpener.Visible then hideOpenerVisual(shopOpener) end
-        else
-            local s, o = findShopFull()
-            if s and not shopGui then shopGui = s end
-            if o then shopOpener = o; hideOpenerVisual(o) end
-            if shopGui and shopHidden then applyShopVisibility() end
-        end
-    end
 end)
 
 RS:Notify({Title="RapyScript", Content="Обновление "..V.." - загружен. TG: @mctirs_fnaf", Duration=5})
