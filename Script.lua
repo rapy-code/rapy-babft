@@ -1,8 +1,8 @@
 -- ============================================================
--- RapyScript | BABFT FULL v6.0
+-- RapyScript | BABFT FULL v6.1
 -- ============================================================
 
-local SCRIPT_VERSION = "6.0"
+local SCRIPT_VERSION = "6.1"
 
 local RapyScript = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 local Players = game:GetService("Players")
@@ -61,10 +61,8 @@ local candyThread = nil
 local candyConnection = nil
 local CandyPool = {}
 local candyCounts = { house = 0, blue = 0, yellow = 0, purple = 0 }
-local infJumpConn = nil
 local lastGoodCF = nil
 local chestCooldowns = {}
-local buildGui = nil
 
 -- === ANTI-KICK ===
 pcall(function()
@@ -124,7 +122,7 @@ local function findShopGui()
     for _, container in ipairs(containers) do
         if container then
             for _, guiObj in ipairs(container:GetChildren()) do
-                if guiObj:IsA("ScreenGui") and guiObj.Name ~= "Rayfield" and guiObj.Name ~= "RapyBuildGui" then
+                if guiObj:IsA("ScreenGui") and guiObj.Name ~= "Rayfield" then
                     for _, desc in ipairs(guiObj:GetDescendants()) do
                         if desc:IsA("TextLabel") or desc:IsA("TextButton") then
                             local t = tostring(desc.Text)
@@ -801,236 +799,6 @@ end})
 GoldTab:CreateLabel("⚠️ Только локальный визуал. Сервер не видит.")
 
 -- ============================================================
--- ПОСТРОЙКИ (AutoBuild v6)
--- ============================================================
-local BuildTab = Window:CreateTab("Постройки", 4483362458)
-BuildTab:CreateSection("AutoBuild v6 (компактный)")
-BuildTab:CreateLabel("Сохраняет блоки + Attachment + Weld/Hinge/Rope/Spring/Rod/BallSocket.")
-
-local function getPlot()
-    local p = workspace:FindFirstChild(LocalPlayer.Name)
-    if p and (p:IsA("Model") or p:IsA("Folder")) then return p end
-    for _, name in ipairs({"Plot","Boat","Base"}) do
-        local f = workspace:FindFirstChild(name)
-        if f then return f end
-    end
-    return workspace
-end
-
-local function openCompactAutoBuild()
-    if buildGui then buildGui:Destroy(); buildGui = nil end
-    local gui = Instance.new("ScreenGui")
-    gui.Name = "RapyBuildGui"
-    gui.ResetOnSpawn = false
-    gui.Parent = game:GetService("CoreGui")
-    buildGui = gui
-
-    local frame = Instance.new("Frame", gui)
-    frame.Size = UDim2.new(0, 190, 0, 95)
-    frame.Position = UDim2.new(0.02, 0, 0.25, 0)
-    frame.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
-    frame.BorderSizePixel = 0
-    local corner = Instance.new("UICorner", frame); corner.CornerRadius = UDim.new(0, 8)
-    local stroke = Instance.new("UIStroke", frame); stroke.Color = Color3.fromRGB(252, 100, 1); stroke.Thickness = 1.5
-
-    local scale = Instance.new("UIScale", gui)
-    local vp = workspace.CurrentCamera.ViewportSize
-    if vp.X < 700 then scale.Scale = 0.75 else scale.Scale = 1 end
-
-    local title = Instance.new("TextLabel", frame)
-    title.Size = UDim2.new(1, -30, 0, 22)
-    title.Position = UDim2.new(0, 6, 0, 2)
-    title.BackgroundTransparency = 1
-    title.Text = "AutoBuild v" .. SCRIPT_VERSION
-    title.TextColor3 = Color3.fromRGB(255, 255, 255)
-    title.Font = Enum.Font.GothamBold
-    title.TextSize = 11
-    title.TextXAlignment = Enum.TextXAlignment.Left
-
-    local close = Instance.new("TextButton", frame)
-    close.Size = UDim2.new(0, 22, 0, 22)
-    close.Position = UDim2.new(1, -24, 0, 2)
-    close.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
-    close.Text = "X"
-    close.TextColor3 = Color3.new(1,1,1)
-    close.TextSize = 11
-    close.Font = Enum.Font.GothamBold
-    local cc = Instance.new("UICorner", close); cc.CornerRadius = UDim.new(0, 6)
-    close.MouseButton1Click:Connect(function() gui:Destroy(); buildGui = nil end)
-
-    local nameBox = Instance.new("TextBox", frame)
-    nameBox.Size = UDim2.new(1, -12, 0, 20)
-    nameBox.Position = UDim2.new(0, 6, 0, 26)
-    nameBox.BackgroundColor3 = Color3.fromRGB(30, 30, 36)
-    nameBox.Text = "mybuild"
-    nameBox.TextColor3 = Color3.new(1,1,1)
-    nameBox.Font = Enum.Font.Gotham
-    nameBox.TextSize = 11
-    nameBox.ClearTextOnFocus = false
-    local nc = Instance.new("UICorner", nameBox); nc.CornerRadius = UDim.new(0, 4)
-
-    local function makeBtn(text, x, y, w, color, cb)
-        local b = Instance.new("TextButton", frame)
-        b.Size = UDim2.new(0, w, 0, 24)
-        b.Position = UDim2.new(0, x, 0, y)
-        b.BackgroundColor3 = color
-        b.Text = text
-        b.TextColor3 = Color3.new(1,1,1)
-        b.Font = Enum.Font.GothamBold
-        b.TextSize = 10
-        local c = Instance.new("UICorner", b); c.CornerRadius = UDim.new(0, 5)
-        b.MouseButton1Click:Connect(cb)
-        return b
-    end
-
-    local function saveBuild()
-        local name = nameBox.Text ~= "" and nameBox.Text or "mybuild"
-        local plot = getPlot()
-        local parts = {}
-        local map = {}
-        for _, d in ipairs(plot:GetDescendants()) do
-            if d:IsA("BasePart") and not d:IsDescendantOf(LocalPlayer.Character) and d ~= getHRP() then
-                map[d] = #parts + 1
-                local cf = {d.CFrame:GetComponents()}
-                table.insert(parts, {
-                    Name = d.Name,
-                    ClassName = d.ClassName,
-                    CFrame = cf,
-                    Size = {d.Size.X, d.Size.Y, d.Size.Z},
-                    Color = {d.Color.R, d.Color.G, d.Color.B},
-                    Material = d.Material.Name,
-                    Transparency = d.Transparency,
-                    CanCollide = d.CanCollide,
-                    Anchored = d.Anchored,
-                })
-            end
-        end
-        local attachments = {}
-        for _, d in ipairs(plot:GetDescendants()) do
-            if d:IsA("Attachment") and map[d.Parent] then
-                table.insert(attachments, {
-                    PartIndex = map[d.Parent],
-                    Name = d.Name,
-                    CFrame = {d.CFrame:GetComponents()},
-                })
-            end
-        end
-        local constraints = {}
-        for _, d in ipairs(plot:GetDescendants()) do
-            if d:IsA("WeldConstraint") then
-                if map[d.Part0] and map[d.Part1] then
-                    table.insert(constraints, {ClassName="WeldConstraint", Name=d.Name, Part0=map[d.Part0], Part1=map[d.Part1]})
-                end
-            elseif d:IsA("HingeConstraint") or d:IsA("RopeConstraint") or d:IsA("SpringConstraint") or d:IsA("RodConstraint") or d:IsA("BallSocketConstraint") then
-                local a0 = d:FindFirstChild("Attachment0")
-                local a1 = d:FindFirstChild("Attachment1")
-                if a0 and a1 and map[a0.Parent] and map[a1.Parent] then
-                    local c = {ClassName=d.ClassName, Name=d.Name, Part0=map[a0.Parent], Part1=map[a1.Parent], Att0=a0.Name, Att1=a1.Name}
-                    if d:IsA("RopeConstraint") then c.Length=d.Length; c.Restitution=d.Restitution
-                    elseif d:IsA("HingeConstraint") then c.LimitsEnabled=d.LimitsEnabled; c.LowerAngle=d.LowerAngle; c.UpperAngle=d.UpperAngle
-                    elseif d:IsA("SpringConstraint") then c.Stiffness=d.Stiffness; c.Damping=d.Damping; c.FreeLength=d.FreeLength
-                    elseif d:IsA("RodConstraint") then c.Length=d.Length
-                    end
-                    table.insert(constraints, c)
-                end
-            end
-        end
-        local data = {parts=parts, attachments=attachments, constraints=constraints}
-        local folder = "RapyScript_BABFT"
-        if not isfolder(folder) then makefolder(folder) end
-        if writefile then
-            writefile(folder .. "/" .. name .. ".build.json", HttpService:JSONEncode(data))
-            RapyScript:Notify({Title = "RapyScript", Content = "Сохранено: " .. name, Duration = 2})
-        end
-    end
-
-    local function loadBuild()
-        local name = nameBox.Text ~= "" and nameBox.Text or "mybuild"
-        local folder = "RapyScript_BABFT"
-        local path = folder .. "/" .. name .. ".build.json"
-        if not readfile or not isfile or not isfile(path) then
-            RapyScript:Notify({Title = "RapyScript", Content = "Файл не найден: " .. name, Duration = 2}); return
-        end
-        local ok, data = pcall(function() return HttpService:JSONDecode(readfile(path)) end)
-        if not ok or not data then return end
-        local plot = getPlot()
-        local created = {}
-        for i, pdata in ipairs(data.parts or {}) do
-            local part = Instance.new(pdata.ClassName)
-            part.Name = pdata.Name
-            local cf = pdata.CFrame
-            if type(cf) == "table" and #cf == 12 then
-                part.CFrame = CFrame.new(cf[1],cf[2],cf[3],cf[4],cf[5],cf[6],cf[7],cf[8],cf[9],cf[10],cf[11],cf[12])
-            end
-            if pdata.Size then part.Size = Vector3.new(pdata.Size[1], pdata.Size[2], pdata.Size[3]) end
-            if pdata.Color then part.Color = Color3.new(pdata.Color[1], pdata.Color[2], pdata.Color[3]) end
-            part.Material = Enum.Material[pdata.Material] or Enum.Material.Plastic
-            part.Transparency = pdata.Transparency or 0
-            part.CanCollide = pdata.CanCollide ~= false
-            part.Anchored = pdata.Anchored == true
-            part.Parent = plot
-            created[i] = part
-        end
-        for _, adata in ipairs(data.attachments or {}) do
-            local part = created[adata.PartIndex]
-            if part then
-                local att = Instance.new("Attachment")
-                att.Name = adata.Name
-                local acf = adata.CFrame
-                if type(acf) == "table" and #acf == 12 then
-                    att.CFrame = CFrame.new(acf[1],acf[2],acf[3],acf[4],acf[5],acf[6],acf[7],acf[8],acf[9],acf[10],acf[11],acf[12])
-                end
-                att.Parent = part
-            end
-        end
-        for _, cdata in ipairs(data.constraints or {}) do
-            local p0 = created[cdata.Part0]
-            local p1 = created[cdata.Part1]
-            if p0 and p1 then
-                if cdata.ClassName == "WeldConstraint" then
-                    local con = Instance.new("WeldConstraint")
-                    con.Name = cdata.Name or "Weld"
-                    con.Part0 = p0
-                    con.Part1 = p1
-                    con.Parent = plot
-                else
-                    local a0 = p0:FindFirstChild(cdata.Att0 or "")
-                    local a1 = p1:FindFirstChild(cdata.Att1 or "")
-                    if a0 and a1 then
-                        local con = Instance.new(cdata.ClassName)
-                        con.Name = cdata.Name or cdata.ClassName
-                        con.Attachment0 = a0
-                        con.Attachment1 = a1
-                        if cdata.ClassName == "RopeConstraint" then
-                            con.Length = cdata.Length or 5
-                            con.Restitution = cdata.Restitution or 0
-                        elseif cdata.ClassName == "HingeConstraint" then
-                            con.LimitsEnabled = cdata.LimitsEnabled == true
-                            con.LowerAngle = cdata.LowerAngle or -45
-                            con.UpperAngle = cdata.UpperAngle or 45
-                        elseif cdata.ClassName == "SpringConstraint" then
-                            con.Stiffness = cdata.Stiffness or 100
-                            con.Damping = cdata.Damping or 5
-                            con.FreeLength = cdata.FreeLength or 1
-                        elseif cdata.ClassName == "RodConstraint" then
-                            con.Length = cdata.Length or 5
-                        end
-                        con.Parent = plot
-                    end
-                end
-            end
-        end
-        RapyScript:Notify({Title = "RapyScript", Content = "Загружено: " .. name, Duration = 2})
-    end
-
-    makeBtn("Save", 6, 50, 56, Color3.fromRGB(40, 140, 70), saveBuild)
-    makeBtn("Load", 66, 50, 56, Color3.fromRGB(40, 100, 180), loadBuild)
-    makeBtn("Close", 126, 50, 56, Color3.fromRGB(180, 50, 50), function() gui:Destroy(); buildGui = nil end)
-end
-
-BuildTab:CreateButton({Name = "Открыть компактный AutoBuild", Callback = openCompactAutoBuild})
-
--- ============================================================
 -- КВЕСТЫ
 -- ============================================================
 local QuestTab = Window:CreateTab("Квесты", 4483362458)
@@ -1099,103 +867,25 @@ SetTab:CreateButton({Name = "Выключить автозапуск", Callback 
 end})
 SetTab:CreateButton({Name = "Показать/Скрыть магазин", Callback = function() if shopGui then shopGui.Enabled = not shopGui.Enabled end end})
 
-SetTab:CreateDivider()
-SetTab:CreateSection("Конфиги (таблица)")
-
-local CONFIG_FILE = "RapyScript_BABFT/configs.json"
-local configInput, configList
-local Configs = {}
-
-local function loadConfigsFromFile()
-    Configs = {}
-    pcall(function()
-        if isfile and isfile(CONFIG_FILE) then
-            local data = HttpService:JSONDecode(readfile(CONFIG_FILE))
-            if type(data) == "table" then Configs = data end
-        end
+-- ============================================================
+-- CREDITS
+-- ============================================================
+local CreditsTab = Window:CreateTab("Credits", 4483362458)
+CreditsTab:CreateSection("RapyScript")
+CreditsTab:CreateLabel("BABFT FULL v" .. SCRIPT_VERSION)
+CreditsTab:CreateLabel("Автор: RapyScript")
+CreditsTab:CreateDivider()
+CreditsTab:CreateSection("Telegram канал")
+CreditsTab:CreateLabel("📢 @mctirs_fnaf")
+CreditsTab:CreateButton({Name = "Скопировать @mctirs_fnaf", Callback = function()
+    local ok = pcall(function()
+        if setclipboard then setclipboard("@mctirs_fnaf")
+        elseif toclipboard then toclipboard("@mctirs_fnaf") end
     end)
-end
-
-local function saveConfigsToFile()
-    pcall(function()
-        if not isfolder("RapyScript_BABFT") then makefolder("RapyScript_BABFT") end
-        writefile(CONFIG_FILE, HttpService:JSONEncode(Configs))
-    end)
-end
-
-local function getConfigNames()
-    local list = {}
-    for k in pairs(Configs) do table.insert(list, k) end
-    table.sort(list)
-    return list
-end
-
-local function applyConfig(data)
-    for k, v in pairs(data) do if S[k] ~= nil then S[k] = v end end
-    -- применяем
-    pcall(function()
-        if S.Fullbright then
-            Lighting.Ambient = Color3.fromRGB(178,178,178)
-            Lighting.OutdoorAmbient = Color3.fromRGB(178,178,178)
-            Lighting.Brightness = 3
-        else
-            Lighting.Ambient = Color3.fromRGB(0,0,0)
-            Lighting.OutdoorAmbient = Color3.fromRGB(128,128,128)
-            Lighting.Brightness = 2
-        end
-        if S.FOVEnabled then workspace.CurrentCamera.FieldOfView = S.FOV end
-        if S.TimeEnabled then Lighting.ClockTime = S.TimeValue end
-        local hum = getHumanoid()
-        if hum then
-            if S.GodMode then hum.MaxHealth = math.huge; hum.Health = math.huge; hum.BreakJointsOnDeath = false end
-            if S.Speed then hum.WalkSpeed = S.WalkSpeed end
-        end
-        if S.WaterGod then
-            for _, d in ipairs(workspace:GetDescendants()) do
-                if d:IsA("BasePart") and d.Name:lower():find("water") then pcall(function() d.CanTouch = false; d.CanCollide = false end) end
-            end
-        end
-    end)
-end
-
-local function saveConfig(name)
-    if not name or #name == 0 then return end
-    Configs[name] = {}
-    for k, v in pairs(S) do Configs[name][k] = v end
-    saveConfigsToFile()
-    pcall(function() configList:Refresh(getConfigNames(), true) end)
-    RapyScript:Notify({Title = "RapyScript", Content = "Конфиг сохранён: " .. name, Duration = 2})
-end
-
-local function loadConfig(name)
-    if not name or #name == 0 then return end
-    local data = Configs[name]
-    if not data then RapyScript:Notify({Title = "RapyScript", Content = "Конфиг не найден: " .. name, Duration = 2}); return end
-    applyConfig(data)
-    RapyScript:Notify({Title = "RapyScript", Content = "Конфиг загружен: " .. name, Duration = 2})
-end
-
-loadConfigsFromFile()
-
-configInput = SetTab:CreateInput({Name = "Имя конфига", PlaceholderText = "myconfig", RemoveTextAfterFocusLost = false})
-configList = SetTab:CreateDropdown({Name = "Список конфигов", Options = getConfigNames(), CurrentOption = {}, Flag = "ConfigList"})
-
-SetTab:CreateButton({Name = "Создать/Сохранить", Callback = function() saveConfig(configInput and configInput.Text or "") end})
-SetTab:CreateButton({Name = "Загрузить выбранный", Callback = function()
-    local opt = configList and configList.CurrentOption
-    loadConfig(type(opt) == "table" and opt[1] or opt)
+    RapyScript:Notify({Title = "RapyScript", Content = ok and "Скопировано: @mctirs_fnaf" or "Канал: @mctirs_fnaf", Duration = 3})
 end})
-SetTab:CreateButton({Name = "Удалить выбранный", Callback = function()
-    local opt = configList and configList.CurrentOption
-    local name = type(opt) == "table" and opt[1] or opt
-    if name and Configs[name] then
-        Configs[name] = nil
-        saveConfigsToFile()
-        pcall(function() configList:Refresh(getConfigNames(), true) end)
-        RapyScript:Notify({Title = "RapyScript", Content = "Удалён: " .. name, Duration = 2})
-    end
-end})
-SetTab:CreateButton({Name = "Обновить список", Callback = function() loadConfigsFromFile(); configList:Refresh(getConfigNames(), true) end})
+CreditsTab:CreateDivider()
+CreditsTab:CreateLabel("Спасибо за использование ❤️")
 
 -- ============================================================
 -- ESP
