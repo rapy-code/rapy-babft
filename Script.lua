@@ -1,5 +1,5 @@
 -- RapyScript v7.2 | BABFT FULL | TG: @mctirs_fnaf
-local V = "pomidorka"
+local V = "7.2"
 
 local RS = nil
 do
@@ -43,7 +43,7 @@ local S = {
     HidePine=false
 }
 
--- Загрузка сохранённой настройки
+-- Загрузка сохранения при старте
 pcall(function()
     if readfile and isfile and isfile("rapy_pine.txt") then
         local v = readfile("rapy_pine.txt")
@@ -82,7 +82,6 @@ local function findPineGui()
     end
 end
 
--- Скрыть окно Pine Tree, иконку оставить
 local function hidePineWindowOnly(gui)
     if not gui then return end
     local icon = nil
@@ -747,26 +746,37 @@ SetT:CreateToggle({Name="Автозапуск (после ТП)", CurrentValue=g
 SetT:CreateToggle({Name="Auto-Rejoin (при дисконнекте)", CurrentValue=false, Callback=function(v) S.AutoRejoin=v end})
 SetT:CreateButton({Name="Rejoin сейчас", Callback=function() pcall(function() TP:Teleport(537413528, LP) end) end})
 
-SetT:CreateToggle({
-    Name = "Скрывать окно Pine Tree",
-    CurrentValue = S.HidePine,
-    Callback = function(v)
-        S.HidePine = v
-        pcall(function()
-            if writefile then writefile("rapy_pine.txt", v and "1" or "0") end
-        end)
-        getgenv().RapyHidePine = v
-        if v then
-            task.spawn(function()
-                for _ = 1, 30 do
-                    local g = findPineGui()
-                    if g then hidePineWindowOnly(g); break end
-                    task.wait(0.5)
-                end
-            end)
-        end
+SetT:CreateButton({Name="Скрыть Pine Tree", Callback=function()
+    local g = findPineGui()
+    if g then
+        hidePineWindowOnly(g)
+        S.HidePine = true
+        getgenv().RapyHidePine = true
+        RS:Notify({Title="RapyScript", Content="Pine Tree скрыт", Duration=2})
+    else
+        RS:Notify({Title="RapyScript", Content="Pine Tree не найден", Duration=3})
     end
-})
+end})
+
+SetT:CreateButton({Name="Показать Pine Tree", Callback=function()
+    local g = findPineGui()
+    if g then
+        for _, d in ipairs(g:GetDescendants()) do pcall(function() d.Visible = true end) end
+        g.Enabled = true
+        S.HidePine = false
+        getgenv().RapyHidePine = false
+        RS:Notify({Title="RapyScript", Content="Pine Tree показан", Duration=2})
+    else
+        RS:Notify({Title="RapyScript", Content="Pine Tree не найден", Duration=3})
+    end
+end})
+
+SetT:CreateButton({Name="Сохранить настройку Pine Tree", Callback=function()
+    local v = S.HidePine and "1" or "0"
+    pcall(function() if writefile then writefile("rapy_pine.txt", v) end end)
+    getgenv().RapyHidePine = S.HidePine
+    RS:Notify({Title="RapyScript", Content="Сохранено: "..(S.HidePine and "скрыт" or "показан"), Duration=2})
+end})
 
 SetT:CreateButton({Name="Показать/Скрыть Pine Tree меню", Callback=function()
     if not pineGui or not pineGui.Parent then pineGui = findPineGui() end
