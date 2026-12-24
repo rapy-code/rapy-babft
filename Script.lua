@@ -1,5 +1,5 @@
 -- ============================================================
--- RapyScript | BABFT UPDATE (без ESP-цикла и квестов)
+-- RapyScript | BABFT UPDATE (исправлено)
 -- ============================================================
 
 local RapyScript = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
@@ -524,8 +524,8 @@ playerDropdown = PlayersTab:CreateDropdown({
     Name = "Выбрать игрока", Options = refreshPlayerList(), CurrentOption = {}, Flag = "SelectedPlayer",
     Callback = function(opt) selectedPlayer = Players:FindFirstChild(type(opt) == "table" and opt[1] or opt) end,
 })
-Players:PlayerAdded:Connect(function() task.wait(0.5) pcall(function() playerDropdown:Refresh(refreshPlayerList(), true) end) end)
-Players:PlayerRemoving:Connect(function() task.wait(0.5) pcall(function() playerDropdown:Refresh(refreshPlayerList(), true) end) end)
+Players.PlayerAdded:Connect(function() task.wait(0.5) pcall(function() playerDropdown:Refresh(refreshPlayerList(), true) end) end)
+Players.PlayerRemoving:Connect(function() task.wait(0.5) pcall(function() playerDropdown:Refresh(refreshPlayerList(), true) end) end)
 PlayersTab:CreateButton({Name = "Телепорт к игроку", Callback = function()
     if not selectedPlayer or not selectedPlayer.Character then RapyScript:Notify({Title = "RapyScript", Content = "Игрок не выбран", Duration = 2}); return end
     local hrp = getHRP()
@@ -543,7 +543,7 @@ PlayersTab:CreateToggle({Name = "Наблюдать (камера)", CurrentValu
                 local char = selectedPlayer and selectedPlayer.Character
                 local head = char and char:FindFirstChild("Head")
                 if head then workspace.CurrentCamera.CFrame = CFrame.new(head.Position - head.CFrame.LookVector * 8 + Vector3.new(0, 3, 0), head.Position) end
-            end
+            end)
         end
     end})
 PlayersTab:CreateButton({Name = "Остановить наблюдение", Callback = function() if spectateConn then spectateConn:Disconnect(); spectateConn = nil end RapyScript:Notify({Title = "RapyScript", Content = "Наблюдение стоп", Duration = 2}) end})
@@ -670,6 +670,6 @@ end)
 
 RapyScript:Notify({
     Title = "RapyScript",
-    Content = "Загружено 9 вкладок (без ESP-цикла и квестов).",
+    Content = "Загружено 9 вкладок (исправлена ошибка 527).",
     Duration = 5,
 })
