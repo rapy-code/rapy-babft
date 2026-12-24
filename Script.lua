@@ -1,5 +1,5 @@
 -- RapyScript v7.2 | BABFT FULL | TG: @mctirs_fnaf
-local V = "alfa"
+local V = "79393"
 
 -- === Загрузка Rayfield с зеркалом + fallback ===
 local RS = nil
@@ -66,34 +66,14 @@ local wwPart, bBV, bRoot, cham = nil, nil, nil, nil
 local fpsList, origShadows = {}, L.GlobalShadows
 local UI = {}
 
--- Pine Tree (Guard Scripts) — снимок GUI до автозапуска
+-- Pine Tree (Guard Scripts) — ищем ТОЛЬКО по имени, CoreGui/PlayerGui не сканируем целиком
 local pineGui = nil
-local pineSnapshot = {}
-local function snapshotPine()
-    pineSnapshot = {}
-    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
-        if c then
-            for _, g in ipairs(c:GetChildren()) do
-                if g:IsA("ScreenGui") then pineSnapshot[g] = true end
-            end
-        end
-    end
-end
 local function findPineGui()
     if pineGui and pineGui.Parent then return pineGui end
     for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
         if c then
             for _, g in ipairs(c:GetChildren()) do
-                if g:IsA("ScreenGui") and not pineSnapshot[g] and not isOurs(g.Name) then
-                    pineGui = g; return g
-                end
-            end
-        end
-    end
-    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
-        if c then
-            for _, g in ipairs(c:GetChildren()) do
-                if g:IsA("ScreenGui") and not isOurs(g.Name) then
+                if g:IsA("ScreenGui") then
                     local n = g.Name:lower()
                     if n:find("pine") or n:find("tree") or n:find("guard") then
                         pineGui = g; return g
@@ -774,7 +754,7 @@ SetT:CreateButton({Name="Показать/Скрыть Pine Tree меню", Call
             Duration = 2
         })
     else
-        RS:Notify({Title="RapyScript", Content="Pine Tree GUI не найден (подожди загрузки Guard)", Duration=3})
+        RS:Notify({Title="RapyScript", Content="Pine Tree GUI не найден", Duration=3})
     end
 end})
 
@@ -990,17 +970,15 @@ task.spawn(function()
 end)
 
 -- ============================================================
--- ЗАГРУЗКА МАГАЗИНА — сразу, с ожиданием появления
+-- ЗАГРУЗКА МАГАЗИНА + PINE TREE (Guard Scripts)
+-- CoreGui / PlayerGui игрока не сканируем целиком — только поиск по имени
 -- ============================================================
 task.spawn(function()
     if UNLOADED then return end
 
-    -- СНИМОК GUI ДО ЗАПУСКА GUARD SCRIPTS (Pine Tree)
-    snapshotPine()
-
     pcall(function() loadstring(game:HttpGet('https://guardscripts.com/loader/script?id=g_09dafbcd', true))() end)
 
-    -- ждём появления Pine Tree GUI в фоне
+    -- ждём появления Pine Tree GUI по имени (pine/tree/guard)
     task.spawn(function()
         for _ = 1, 60 do
             task.wait(0.5)
