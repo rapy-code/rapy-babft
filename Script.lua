@@ -1,5 +1,5 @@
 -- RapyScript v7.2 | BABFT FULL | TG: @mctirs_fnaf
-local V = "stanbul"
+local V = "7.2"
 
 local RS = nil
 do
@@ -63,7 +63,9 @@ local function findPineGui()
             for _, g in ipairs(c:GetChildren()) do
                 if g:IsA("ScreenGui") then
                     local n = g.Name:lower()
-                    if n:find("pine") or n:find("tree") or n:find("guard") then pineGui = g; return g end
+                    if n == "pine tree" or n:find("pine") or n:find("tree") or n:find("guard") then
+                        pineGui = g; return g
+                    end
                 end
             end
         end
@@ -72,9 +74,21 @@ end
 
 local function hidePineWindowOnly(gui)
     if not gui then return end
+    local icon = nil
     for _, d in ipairs(gui:GetDescendants()) do
-        if d:IsA("Frame") and d ~= gui then
-            if d.Size.X.Offset > 200 or d.Size.Y.Offset > 200 then d.Visible = false end
+        if d:IsA("ImageButton") or d:IsA("TextButton") then icon = d; break end
+    end
+    for _, d in ipairs(gui:GetDescendants()) do
+        if d ~= icon and (d:IsA("Frame") or d:IsA("ScrollingFrame") or d:IsA("CanvasGroup") or d:IsA("TextLabel") or d:IsA("ImageLabel") or d:IsA("TextButton") or d:IsA("ImageButton")) then
+            local isParent = false
+            if icon then
+                local p = icon.Parent
+                while p and p ~= gui do
+                    if p == d then isParent = true; break end
+                    p = p.Parent
+                end
+            end
+            if not isParent then pcall(function() d.Visible = false end) end
         end
     end
 end
@@ -517,7 +531,6 @@ local function tpPlace(n, id) task.spawn(function() local ok=pcall(function() TP
 TT:CreateButton({Name="Spider (Test Place)", Callback=function() tpPlace("Test", 1930665568) end})
 TT:CreateButton({Name="Winter", Callback=function() tpPlace("Winter", 1930866268) end})
 TT:CreateButton({Name="Inner Cloud", Callback=function() tpPlace("Cloud", 1930863474) end})
-
 local function sHop()
     task.spawn(function()
         pcall(function()
@@ -729,8 +742,13 @@ SetT:CreateToggle({
     Callback = function(v)
         S.HidePine = v
         if v then
-            local g = findPineGui()
-            if g then hidePineWindowOnly(g) end
+            task.spawn(function()
+                for _ = 1, 30 do
+                    local g = findPineGui()
+                    if g then hidePineWindowOnly(g); break end
+                    task.wait(0.5)
+                end
+            end)
         end
     end
 })
