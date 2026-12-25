@@ -1,5 +1,5 @@
--- RapyScript v7.9 | BABFT FULL | TG: @mctirs_fnaf
-local V = "7.9"
+-- RapyScript v8.0 | BABFT FULL | TG: @mctirs_fnaf
+local V = "8.0"
 
 local RS = nil
 do
@@ -77,7 +77,7 @@ local afkDestinations = {
     CFrame.new(-54.331871, -345.398346, 9488.60645, -0.98221302, 0, 0.187770084, 0, 1, 0, -0.187770084, 0, -0.98221302),
 }
 
--- ===== HUD (2 ROWS) =====
+-- ===== HUD =====
 local hudGui = Instance.new("ScreenGui")
 hudGui.Name = "RapyHUD"
 hudGui.ResetOnSpawn = false
@@ -238,9 +238,7 @@ local function mkSkel(p)
     local t = {}
     for i = 1, #skelBones do
         local l = Drawing.new("Line")
-        l.Thickness = 1.5
-        l.Color = Color3.fromRGB(0, 255, 255)
-        l.Visible = false
+        l.Thickness = 1.5; l.Color = Color3.fromRGB(0, 255, 255); l.Visible = false
         t[i] = l
     end
     skelLines[p] = t
@@ -538,7 +536,47 @@ local function refGold() local g = readGold(); if g then S.Gold = g end end
 
 local W = RS:CreateWindow({ Name = "RapyScript", LoadingTitle = "RapyScript", LoadingSubtitle = "v"..V.." | TG: @mctirs_fnaf", KeySystem = false })
 
--- ===== ПЕРЕНОС КНОПКИ "Открыть RapyScript" ПОД TPS (Y=84) =====
+-- ===== КНОПКА "Открыть RapyScript": АВТО-ПОД TPS + ПЕРЕТАСКИВАНИЕ =====
+local rapyBtn = nil
+local rapyDragging, rapyDragOffset = false, nil
+
+local function setupRapyBtn(btn)
+    if not btn or btn:GetAttribute("RapyReady") then return end
+    btn:SetAttribute("RapyReady", true)
+    pcall(function()
+        btn.AnchorPoint = Vector2.new(0.5, 0)
+        btn.Position = UDim2.new(0.5, 0, 0, 84)
+        btn.Active = true
+        btn.AutoButtonColor = true
+    end)
+    btn.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+            rapyDragging = true
+            rapyBtn = btn
+            rapyDragOffset = input.Position - btn.AbsolutePosition
+        end
+    end)
+end
+
+U.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        rapyDragging = false
+        rapyBtn = nil
+    end
+end)
+
+U.InputChanged:Connect(function(input)
+    if rapyDragging and rapyBtn then
+        if input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch then
+            local pos = input.Position - rapyDragOffset
+            rapyBtn.Position = UDim2.new(0, pos.X, 0, pos.Y)
+        end
+    end
+end)
+
 local function fixRayfieldButton()
     for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
         if c then
@@ -559,26 +597,9 @@ local function fixRayfieldButton()
             for _, o in ipairs(c:GetDescendants()) do
                 if o:IsA("TextButton") or o:IsA("ImageButton") then
                     local ok, t = pcall(function() return o.Text end)
-                    if ok and type(t) == "string" and (t == "Открыть RapyScript" or t == "Скрыть RapyScript" or t == "RapyScript Keybind") then
-                        local target = o; local p = o.Parent
-                        if p and p:IsA("Frame") then
-                            local sz = p.Size
-                            if sz.X.Offset <= 260 and sz.Y.Offset <= 80 then target = p end
-                        end
-                        for _, d in ipairs(target:GetDescendants()) do
-                            if d:IsA("UIListLayout") then pcall(function() d.Enabled = false end) end
-                        end
-                        pcall(function()
-                            target.AnchorPoint = Vector2.new(0.5, 0)
-                            target.Position = UDim2.new(0.5, 0, 0, 84)
-                            target.AutomaticSize = Enum.AutomaticSize.None
-                        end)
-                        if target ~= o then
-                            pcall(function()
-                                o.AnchorPoint = Vector2.new(0.5, 0)
-                                o.Position = UDim2.new(0.5, 0, 0, 0)
-                            end)
-                        end
+                    if ok and type(t) == "string"
+                    and (t == "Открыть RapyScript" or t == "Скрыть RapyScript" or t == "Показать RapyScript" or t == "RapyScript Keybind") then
+                        setupRapyBtn(o)
                     end
                 end
             end
