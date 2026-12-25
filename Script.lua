@@ -1,5 +1,5 @@
 -- RapyScript v7.2 | BABFT FULL | TG: @mctirs_fnaf
-local V = "71"
+local V = "7.2"
 
 local RS = nil
 do
@@ -40,10 +40,10 @@ local S = {
     WalkWater=false, BoatBoost=false, BoatSpeed=150,
     Gather=false, FreezeAll=false, FreezeTarget=false,
     Candy=false, HideUI=false, AntiAFK=true,
-    HidePine=false
+    HidePine=false,
+    GoldNick=nil, GoldVal=100000
 }
 
--- Загрузка сохранённой настройки
 pcall(function()
     if readfile and isfile and isfile("rapy_pine.txt") then
         local v = readfile("rapy_pine.txt")
@@ -64,7 +64,6 @@ local wwPart, bBV, bRoot, cham = nil, nil, nil, nil
 local fpsList, origShadows = {}, L.GlobalShadows
 local UI = {}
 
--- Pine Tree (фоновое окно "Buy Pine Trees") — ищем по тексту и имени
 local pineGui = nil
 local function findPineGui()
     if pineGui and pineGui.Parent then return pineGui end
@@ -90,16 +89,13 @@ local function findPineGui()
     end
 end
 
--- Скрыть всё кроме кнопки закрытия X
 local function hidePineWindowOnly(gui)
     if not gui then return end
     local closeBtn = nil
     for _, d in ipairs(gui:GetDescendants()) do
         if d:IsA("TextButton") then
             local ok, txt = pcall(function() return d.Text end)
-            if ok and type(txt)=="string" and (txt:upper() == "X" or txt:find("✕") or txt:find("×")) then
-                closeBtn = d; break
-            end
+            if ok and type(txt)=="string" and (txt:upper() == "X" or txt:find("✕") or txt:find("×")) then closeBtn = d; break end
         end
     end
     for _, d in ipairs(gui:GetDescendants()) do
@@ -117,16 +113,12 @@ local function hidePineWindowOnly(gui)
     end
 end
 
--- Показать всё
 local function showPineWindow(gui)
     if not gui then return end
     gui.Enabled = true
-    for _, d in ipairs(gui:GetDescendants()) do
-        pcall(function() d.Visible = true end)
-    end
+    for _, d in ipairs(gui:GetDescendants()) do pcall(function() d.Visible = true end) end
 end
 
--- Сделать иконку перетаскиваемой
 local function makePineDraggable(gui)
     if not gui then return end
     local btn = nil
@@ -631,7 +623,6 @@ local function loadSoPeRa()
     end)
 end
 
--- при запуске НЕ грузим SoPeRa, просто чистим старый
 task.spawn(function()
     task.wait(1)
     unloadSoPeRa()
@@ -766,13 +757,35 @@ FK:CreateButton({Name="Фейк-бан (5с)", Callback=function() fScreen("🚫
 
 -- 9. ГОЛДА
 local GT = W:CreateTab("Голда", 4483362458)
-local function fGold(a)
-    local dt=LP:FindFirstChild("data"); local gv=dt and dt:FindFirstChild("gold")
-    if gv and (gv:IsA("IntValue") or gv:IsA("NumberValue")) then pcall(function() gv.Value=a end); S.Gold=a; RS:Notify({Title="RapyScript", Content="Локально: "..a..G, Duration=3}); return end
-    RS:Notify({Title="RapyScript", Content="data>gold не найден", Duration=2})
+local function fGold(a, nick)
+    local target = nick and P:FindFirstChild(nick) or LP
+    if not target then RS:Notify({Title="RapyScript", Content="Игрок не найден: "..tostring(nick), Duration=3}); return end
+    local data = target:FindFirstChild("data") or target:FindFirstChild("Data") or target:FindFirstChild("stats") or target:FindFirstChild("Stats")
+    if not data then RS:Notify({Title="RapyScript", Content="У "..target.Name.." нет data", Duration=3}); return end
+    local gv = data:FindFirstChild("gold") or data:FindFirstChild("Gold")
+    if not gv then RS:Notify({Title="RapyScript", Content="У "..target.Name.." нет gold", Duration=3}); return end
+    pcall(function() gv.Value = a end)
+    S.Gold = a
+    RS:Notify({Title="RapyScript", Content=("Голда %s = %d"):format(target.Name, a), Duration=3})
 end
-GT:CreateInput({Name="Фейк-голда", PlaceholderText="999999", RemoveTextAfterFocusLost=false, Callback=function(t) local n=tonumber(t); if n then fGold(math.floor(n)) end end})
-GT:CreateButton({Name="Фейк +100000 G", Callback=function() local dt=LP:FindFirstChild("data"); local gv=dt and dt:FindFirstChild("gold"); fGold((gv and gv.Value or 0)+100000) end})
+
+GT:CreateInput({Name="Ник игрока (пусто = ты)", PlaceholderText="nick", RemoveTextAfterFocusLost=false, Callback=function(t)
+    S.GoldNick = (t ~= "" and t or nil)
+end})
+GT:CreateInput({Name="Сколько голды выдать", PlaceholderText="999999", RemoveTextAfterFocusLost=false, Callback=function(t)
+    local n = tonumber(t); if n then S.GoldVal = math.floor(n) end
+end})
+GT:CreateButton({Name="Выдать голду", Callback=function()
+    fGold(S.GoldVal or 100000, S.GoldNick)
+end})
+GT:CreateButton({Name="Фейк +100000 G (себе)", Callback=function()
+    local data = LP:FindFirstChild("data") or LP:FindFirstChild("Data") or LP:FindFirstChild("stats") or LP:FindFirstChild("Stats")
+    if not data then RS:Notify({Title="RapyScript", Content="data не найден", Duration=2}); return end
+    local gv = data:FindFirstChild("gold") or data:FindFirstChild("Gold")
+    if not gv then RS:Notify({Title="RapyScript", Content="gold не найден", Duration=2}); return end
+    local cur = (gv:IsA("IntValue") or gv:IsA("NumberValue")) and gv.Value or 0
+    fGold(cur + 100000, nil)
+end})
 
 -- 10. КВЕСТЫ
 local QT = W:CreateTab("Квесты", 4483362458)
@@ -818,45 +831,25 @@ SetT:CreateButton({Name="Rejoin сейчас", Callback=function() pcall(functio
 
 SetT:CreateButton({Name="Скрыть Pine Tree", Callback=function()
     local g = findPineGui()
-    if g then
-        hidePineWindowOnly(g)
-        S.HidePine = true
-        getgenv().RapyHidePine = true
-        RS:Notify({Title="RapyScript", Content="Pine Tree скрыт", Duration=2})
-    else
-        RS:Notify({Title="RapyScript", Content="Pine Tree не найден", Duration=3})
-    end
+    if g then hidePineWindowOnly(g); S.HidePine = true; getgenv().RapyHidePine = true; RS:Notify({Title="RapyScript", Content="Pine Tree скрыт", Duration=2})
+    else RS:Notify({Title="RapyScript", Content="Pine Tree не найден", Duration=3}) end
 end})
-
 SetT:CreateButton({Name="Показать Pine Tree", Callback=function()
     local g = findPineGui()
-    if g then
-        showPineWindow(g)
-        S.HidePine = false
-        getgenv().RapyHidePine = false
-        RS:Notify({Title="RapyScript", Content="Pine Tree показан", Duration=2})
-    else
-        RS:Notify({Title="RapyScript", Content="Pine Tree не найден", Duration=3})
-    end
+    if g then showPineWindow(g); S.HidePine = false; getgenv().RapyHidePine = false; RS:Notify({Title="RapyScript", Content="Pine Tree показан", Duration=2})
+    else RS:Notify({Title="RapyScript", Content="Pine Tree не найден", Duration=3}) end
 end})
-
 SetT:CreateButton({Name="Сохранить настройку Pine Tree", Callback=function()
     local v = S.HidePine and "1" or "0"
     pcall(function() if writefile then writefile("rapy_pine.txt", v) end end)
     getgenv().RapyHidePine = S.HidePine
     RS:Notify({Title="RapyScript", Content="Сохранено: "..(S.HidePine and "скрыт" or "показан"), Duration=2})
 end})
-
 SetT:CreateButton({Name="Показать/Скрыть Pine Tree меню", Callback=function()
     if not pineGui or not pineGui.Parent then pineGui = findPineGui() end
-    if pineGui then
-        pineGui.Enabled = not pineGui.Enabled
-        RS:Notify({ Title = "RapyScript", Content = pineGui.Enabled and "Pine Tree меню показано" or "Pine Tree меню скрыто", Duration = 2 })
-    else
-        RS:Notify({Title="RapyScript", Content="Pine Tree GUI не найден", Duration=3})
-    end
+    if pineGui then pineGui.Enabled = not pineGui.Enabled; RS:Notify({Title="RapyScript", Content = pineGui.Enabled and "Pine Tree меню показано" or "Pine Tree меню скрыто", Duration=2})
+    else RS:Notify({Title="RapyScript", Content="Pine Tree GUI не найден", Duration=3}) end
 end})
-
 SetT:CreateDivider(); SetT:CreateSection("Unload")
 SetT:CreateButton({Name="Выгрузить скрипт (Unload)", Callback=unload})
 
@@ -1101,11 +1094,7 @@ task.spawn(function()
             if UNLOADED then break end
             local g = findPineGui()
             if g then
-                if S.HidePine then
-                    hidePineWindowOnly(g)
-                else
-                    showPineWindow(g)
-                end
+                if S.HidePine then hidePineWindowOnly(g) else showPineWindow(g) end
                 makePineDraggable(g)
                 RS:Notify({Title="RapyScript", Content="Pine Tree: "..(S.HidePine and "окно скрыто" or "окно показано")..", иконка активна", Duration=2})
                 break
