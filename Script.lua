@@ -1,15 +1,16 @@
--- RapyScript v8.6 | BABFT FULL | TG: @mctirs_fnaf
-local V = "8.6"
+-- RapyScript v8.7 | BABFT FULL | TG: @mctirs_fnaf
+local V = "8.7"
 
 local RS = nil
 do
     local urls = {
         "https://raw.githubusercontent.com/SiriusSoftwareLtd/Rayfield/main/source.lua",
         "https://sirius.menu/rayfield",
+        "https://raw.githubusercontent.com/rayscripts/Rayfield/main/source.lua",
     }
     for _, url in ipairs(urls) do
         local ok, res = pcall(function() return loadstring(game:HttpGet(url))() end)
-        if ok and res then RS = res; break end
+        if ok and res then RS = res; getgenv().RS = res; _G.RS = res; break end
     end
 end
 if not RS then
@@ -575,7 +576,7 @@ task.spawn(function()
     end
 end)
 
--- ===== КНОПКА "R" В TOPBAR (ВЫРОВНЕНА, ОТКРЫВАЕТ RAYFIELD) =====
+-- ===== КНОПКА "R" В TOPBAR (РАБОЧАЯ, ЧЕРЕЗ ВИДИМОСТЬ ОКНА RAYFIELD) =====
 local rBtnGui = Instance.new("ScreenGui")
 rBtnGui.Name = "RapyRButton"
 rBtnGui.ResetOnSpawn = false
@@ -608,34 +609,55 @@ rStroke.Thickness = 1.5
 rStroke.Transparency = 0.35
 rStroke.Parent = rBtn
 
+local function findRayfieldWindow()
+    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
+        if c then
+            for _, g in ipairs(c:GetChildren()) do
+                if g:IsA("ScreenGui") and (g.Name:lower():find("rayfield") or g.Name:lower():find("rapyscript")) then
+                    local mainFrame = nil
+                    for _, d in ipairs(g:GetDescendants()) do
+                        if d:IsA("Frame") and d.Size.X.Offset > 200 and d.Size.Y.Offset > 200 then
+                            mainFrame = d; break
+                        end
+                    end
+                    return g, mainFrame
+                end
+            end
+        end
+    end
+    return nil, nil
+end
+
 local function toggleRayfield()
-    local ok = pcall(function()
+    local apiOk = pcall(function()
         if RS then
             if type(RS.Toggle) == "function" then RS:Toggle(); return true end
             if type(RS.Open) == "function" then RS:Open(); return true end
             if type(RS.Show) == "function" then RS:Show(); return true end
         end
     end)
-    if ok then return end
+    if apiOk then return end
+
+    local gui, mainFrame = findRayfieldWindow()
+    if gui and mainFrame then
+        mainFrame.Visible = not mainFrame.Visible
+        return
+    end
 
     for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
         if c then
-            for _, g in ipairs(c:GetChildren()) do
-                if g:IsA("ScreenGui") and (g.Name:lower():find("rayfield") or g.Name:lower():find("rapyscript")) then
-                    for _, o in ipairs(g:GetDescendants()) do
-                        if o:IsA("TextButton") or o:IsA("ImageButton") then
-                            local ok2, t = pcall(function() return o.Text end)
-                            if ok2 and type(t) == "string" then
-                                local tl = t:lower()
-                                if tl:find("show rayfield") or tl:find("hide rayfield")
-                                or tl:find("открыть rapyscript") or tl:find("скрыть rapyscript") then
-                                    o.Visible = true
-                                    if o.Parent and o.Parent:IsA("GuiObject") then o.Parent.Visible = true end
-                                    clickButton(o)
-                                    task.wait(0.1)
-                                    return
-                                end
-                            end
+            for _, o in ipairs(c:GetDescendants()) do
+                if o:IsA("TextButton") or o:IsA("ImageButton") then
+                    local ok2, t = pcall(function() return o.Text end)
+                    if ok2 and type(t) == "string" then
+                        local tl = t:lower()
+                        if tl:find("show rayfield") or tl:find("hide rayfield")
+                        or tl:find("открыть rapyscript") or tl:find("скрыть rapyscript") then
+                            o.Visible = true
+                            if o.Parent and o.Parent:IsA("GuiObject") then o.Parent.Visible = true end
+                            clickButton(o)
+                            task.wait(0.1)
+                            return
                         end
                     end
                 end
@@ -1352,29 +1374,29 @@ trk(R.RenderStepped:Connect(function()
         for p,d in pairs(btD) do if not seen[p] then d.Text.Visible=false; if not p.Parent then d.Text:Remove(); btD[p]=nil end end end
     else for _,d in pairs(btD) do d.Text.Visible=false end end
 
-    -- HUD UPDATE (ВРЕМЯ С УСТРОЙСТВА)
+    -- HUD UPDATE (БЕЗОПАСНЫЙ, ВРЕМЯ С УСТРОЙСТВА)
     if S.HUD then
         hudGui.Enabled = true
-        hudFpsCount = hudFpsCount + 1
+        hudFpsCount = (tonumber(hudFpsCount) or 0) + 1
         local now = tick()
-        if now - hudFpsTimer >= 0.5 then
-            local fps = hudFpsCount / (now - hudFpsTimer)
-            hudFpsCount = 0
-            hudFpsTimer = now
-            hudFPS.Text = string.format("%d FPS", math.floor(fps))
+        if now - (tonumber(hudFpsTimer) or now) >= 0.5 then
+            local fps = 0
+            if hudFpsTimer and hudFpsTimer > 0 then fps = hudFpsCount / (now - hudFpsTimer) end
+            hudFpsCount = 0; hudFpsTimer = now
+            hudFPS.Text = string.format("%d FPS", math.floor(tonumber(fps) or 0))
 
             local ping = 0
             pcall(function()
                 local stats = game:GetService("Stats")
                 local net = stats:FindFirstChild("Network")
                 local p = net and net:FindFirstChild("Ping")
-                if p then ping = math.floor(p.Value) end
+                if p and tonumber(p.Value) then ping = math.floor(p.Value) end
             end)
-            hudPingVal = ping
+            hudPingVal = tonumber(ping) or 0
             hudPing.Text = string.format("%d ms", hudPingVal)
 
             local dt = os.date("*t")
-            hudClock.Text = string.format("%02d:%02d", dt.hour, dt.minute)
+            hudClock.Text = string.format("%02d:%02d", tonumber(dt.hour) or 0, tonumber(dt.minute) or 0)
 
             local tps = 20
             pcall(function()
@@ -1382,8 +1404,9 @@ trk(R.RenderStepped:Connect(function()
                 local ws = s:FindFirstChild("Workspace")
                 local hb = ws and ws:FindFirstChild("Heartbeat")
                 local val = hb and hb:FindFirstChild("value")
-                if val and val.Value and val.Value > 0 then tps = 1 / val.Value end
+                if val and tonumber(val.Value) and val.Value > 0 then tps = 1 / val.Value end
             end)
+            tps = tonumber(tps) or 20
             tpsText.Text = string.format("%.1f TPS", math.min(60, tps)):gsub("%.", ",")
         end
     else
