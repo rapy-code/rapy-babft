@@ -1,5 +1,5 @@
--- RapyScript v8.9 | BABFT FULL | TG: @mctirs_fnaf
-local V = "8.9"
+-- RapyScript v9.0 | BABFT FULL | TG: @mctirs_fnaf
+local V = "9.0"
 
 local RS = nil
 do
@@ -576,12 +576,12 @@ task.spawn(function()
     end
 end)
 
--- ===== КНОПКА "R" В TOPBAR (ЖЁСТКИЙ ФИКС + ЛОГ В КОНСОЛЬ) =====
+-- ===== КНОПКА "R" В TOPBAR (ПЕРЕХВАТ ЧЕРЕЗ UIS) =====
 local rBtnGui = Instance.new("ScreenGui")
 rBtnGui.Name = "RapyRButton"
 rBtnGui.ResetOnSpawn = false
 rBtnGui.IgnoreGuiInset = true
-rBtnGui.DisplayOrder = 999
+rBtnGui.DisplayOrder = 99999
 rBtnGui.Parent = CG
 
 local rBtn = Instance.new("TextButton")
@@ -609,6 +609,11 @@ rStroke.Thickness = 1.5
 rStroke.Transparency = 0.35
 rStroke.Parent = rBtn
 
+pcall(function()
+    local p = rBtn.Parent
+    while p and p:IsA("GuiObject") do p.Active = true; p = p.Parent end
+end)
+
 local function getAllRayfieldGuis()
     local list = {}
     for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
@@ -627,8 +632,8 @@ local function getAllRayfieldGuis()
 end
 
 local function forceToggleRayfield()
-    print("[RapyR] Клик по кнопке R")
-    warn("[RapyR] Клик по кнопке R")
+    print("[RapyR] Клик по R")
+    warn("[RapyR] Клик по R")
 
     local apiOk = pcall(function()
         if RS then
@@ -651,10 +656,10 @@ local function forceToggleRayfield()
             end
             if mainFrame then
                 mainFrame.Visible = not mainFrame.Visible
-                print("[RapyR] Переключён Frame: "..tostring(mainFrame.Visible).." в "..g.Name)
+                print("[RapyR] Frame="..tostring(mainFrame.Visible).." в "..g.Name)
             else
                 g.Enabled = not g.Enabled
-                print("[RapyR] Переключён Enabled: "..tostring(g.Enabled).." в "..g.Name)
+                print("[RapyR] Enabled="..tostring(g.Enabled).." в "..g.Name)
             end
         end
         return
@@ -683,10 +688,28 @@ local function forceToggleRayfield()
     end
 
     print("[RapyR] Не найдено ни GUI, ни кнопки Rayfield!")
-    warn("[RapyR] Не найдено ни GUI, ни кнопки Rayfield!")
 end
 
 rBtn.MouseButton1Click:Connect(forceToggleRayfield)
+
+local function isPointInBtn(pos)
+    local ap = rBtn.AbsolutePosition
+    local as = rBtn.AbsoluteSize
+    return pos.X >= ap.X and pos.X <= ap.X + as.X and pos.Y >= ap.Y and pos.Y <= ap.Y + as.Y
+end
+
+local lastClick = 0
+U.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        if isPointInBtn(input.Position) then
+            if tick() - lastClick > 0.3 then
+                lastClick = tick()
+                forceToggleRayfield()
+            end
+        end
+    end
+end)
 
 -- 1. FARM
 local FT = W:CreateTab("Фарм", 4483362458)
