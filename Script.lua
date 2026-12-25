@@ -195,9 +195,7 @@ local function findShop()
             for _, g in ipairs(c:GetChildren()) do
                 if g:IsA("ScreenGui") and not isOurs(g.Name) then
                     local gn = g.Name:lower()
-                    if gn:find("scarab") or gn:find("autofarm") then
-                        -- пропускаем GUI Scarab
-                    else
+                    if not (gn:find("scarab") or gn:find("autofarm")) then
                         if gn:find("shop") or gn:find("store") or gn:find("магаз") then return g end
                         local hasShopText, hasTextBox = false, false
                         for _, d in ipairs(g:GetDescendants()) do
@@ -288,57 +286,46 @@ end
 
 local function readGold()
     local f = nil
-
-    -- 1. data.gold (IntValue / NumberValue / StringValue)
     pcall(function()
-        local df = LP:FindFirstChild("data") or LP:FindFirstChild("Data") or LP:FindFirstChild("stats") or LP:FindFirstChild("Stats")
+        local df = nil
+        for _, n in ipairs({"data","Data","stats","Stats","playerdata","PlayerData"}) do df = LP:FindFirstChild(n); if df then break end end
         if df then
-            local gv = df:FindFirstChild("gold") or df:FindFirstChild("Gold")
-            if gv then
-                if gv:IsA("IntValue") or gv:IsA("NumberValue") then
-                    f = math.floor(gv.Value)
-                    return
-                elseif gv:IsA("StringValue") then
-                    f = math.floor(tonumber(gv.Value) or 0)
-                    return
-                end
+            for _, vn in ipairs({"gold","Gold","GoldValue","Wood","wood"}) do
+                local v = df:FindFirstChild(vn)
+                if v and (v:IsA("IntValue") or v:IsA("NumberValue")) then f = math.floor(v.Value); return end
+                if v and v:IsA("StringValue") then f = math.floor(tonumber(v.Value) or 0); return end
             end
             for _, d in ipairs(df:GetDescendants()) do
                 if d:IsA("IntValue") or d:IsA("NumberValue") then
                     local nl = d.Name:lower()
-                    if nl:find("gold") then f = math.floor(d.Value); return end
+                    if nl:find("gold") or nl:find("wood") then f = math.floor(d.Value); return end
                 elseif d:IsA("StringValue") then
                     local nl = d.Name:lower()
-                    if nl:find("gold") then f = math.floor(tonumber(d.Value) or 0); return end
+                    if nl:find("gold") or nl:find("wood") then f = math.floor(tonumber(d.Value) or 0); return end
                 end
             end
         end
     end)
     if f then return f end
-
-    -- 2. Attribute на игроке
     pcall(function()
         local a = LP:GetAttribute("gold") or LP:GetAttribute("Gold")
         if a then f = math.floor(a); return end
     end)
     if f then return f end
-
-    -- 3. leaderstats fallback
     pcall(function()
         local ls = LP:FindFirstChild("leaderstats")
         if ls then
             for _, v in ipairs(ls:GetChildren()) do
                 if v:IsA("IntValue") or v:IsA("NumberValue") then
                     local nl = v.Name:lower()
-                    if nl:find("gold") or nl:find("coin") or nl:find("money") then f = math.floor(v.Value); return end
+                    if nl:find("gold") or nl:find("coin") or nl:find("money") or nl:find("wood") then f=math.floor(v.Value); return end
                 elseif v:IsA("StringValue") then
                     local nl = v.Name:lower()
-                    if nl:find("gold") or nl:find("coin") or nl:find("money") then f = math.floor(tonumber(v.Value) or 0); return end
+                    if nl:find("gold") or nl:find("coin") or nl:find("money") or nl:find("wood") then f=math.floor(tonumber(v.Value) or 0); return end
                 end
             end
         end
     end)
-
     return f or S.Gold
 end
 local function refGold() local g = readGold(); if g then S.Gold = g end end
@@ -583,7 +570,7 @@ task.spawn(function()
     end
 end)
 
--- 2. МАГАЗИН
+-- 2. МАГАЗИН (старый блок)
 local ST = W:CreateTab("Магазин", 4483362458)
 local stL, pL, cL, gL, vL = ST:CreateLabel("Статус: загрузка..."), ST:CreateLabel("Цена: "..PRICE..G), ST:CreateLabel("Покупка: 1 × "..PRICE.." = "..PRICE.."G"), ST:CreateLabel("Голда: ..."), ST:CreateLabel("Вердикт: —")
 local qtyIn = ST:CreateInput({Name="Сколько ёлок купить", PlaceholderText="Например: 25", RemoveTextAfterFocusLost=false, Callback=function(t) local n=tonumber(t); if n and n>=1 then S.Qty=math.floor(n) end end})
@@ -629,6 +616,7 @@ ST:CreateToggle({Name="Авто-покупка вкл", CurrentValue=false, Call
 buyDD = ST:CreateDropdown({Name="Предмет", Options={}, CurrentOption={}, Callback=function(o) S.AutoBuyItem=type(o)=="table" and o[1] or o end})
 ST:CreateButton({Name="Обновить список", Callback=function() local l=scanBuy(); if #l==0 then RS:Notify({Title="RapyScript", Content="Не найдено", Duration=2}) else buyDD:Refresh(l,true) end end})
 ST:CreateButton({Name="Сбросить (Все Buy)", Callback=function() S.AutoBuyItem=""; buyDD:Refresh(scanBuy(),true) end})
+
 -- 3. ДВИЖЕНИЕ
 local MT = W:CreateTab("Движение", 4483362458)
 MT:CreateButton({Name="Запустить окно Fly V4", Callback=function() loadstring(game:HttpGet("https://scriptblox.com/raw/Universal-Script-Fly-V4-modern-244457"))() end})
