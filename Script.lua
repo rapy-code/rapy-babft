@@ -1,5 +1,5 @@
 -- RapyScript v7.2 | BABFT FULL | TG: @mctirs_fnaf
-local V = "7.2"
+local V = "71"
 
 local RS = nil
 do
@@ -43,13 +43,13 @@ local S = {
     HidePine=false
 }
 
+-- Загрузка сохранённой настройки
 pcall(function()
     if readfile and isfile and isfile("rapy_pine.txt") then
         local v = readfile("rapy_pine.txt")
         if v == "1" then S.HidePine = true end
-    elseif getgenv().RapyHidePine then
-        S.HidePine = true
     end
+    if getgenv().RapyHidePine then S.HidePine = true end
 end)
 
 local C, UNLOADED = {}, false
@@ -64,6 +64,7 @@ local wwPart, bBV, bRoot, cham = nil, nil, nil, nil
 local fpsList, origShadows = {}, L.GlobalShadows
 local UI = {}
 
+-- Pine Tree (фоновое окно "Buy Pine Trees") — ищем по тексту и имени
 local pineGui = nil
 local function findPineGui()
     if pineGui and pineGui.Parent then return pineGui end
@@ -71,6 +72,14 @@ local function findPineGui()
         if c then
             for _, g in ipairs(c:GetChildren()) do
                 if g:IsA("ScreenGui") then
+                    for _, d in ipairs(g:GetDescendants()) do
+                        if d:IsA("TextButton") or d:IsA("TextLabel") then
+                            local ok, txt = pcall(function() return d.Text end)
+                            if ok and type(txt)=="string" and txt:lower():find("buy pine trees") then
+                                pineGui = g; return g
+                            end
+                        end
+                    end
                     local n = g.Name:lower()
                     if n == "pine tree" or n:find("pine") or n:find("tree") or n:find("guard") then
                         pineGui = g; return g
@@ -81,17 +90,23 @@ local function findPineGui()
     end
 end
 
+-- Скрыть всё кроме кнопки закрытия X
 local function hidePineWindowOnly(gui)
     if not gui then return end
-    local icon = nil
+    local closeBtn = nil
     for _, d in ipairs(gui:GetDescendants()) do
-        if d:IsA("ImageButton") or d:IsA("TextButton") then icon = d; break end
+        if d:IsA("TextButton") then
+            local ok, txt = pcall(function() return d.Text end)
+            if ok and type(txt)=="string" and (txt:upper() == "X" or txt:find("✕") or txt:find("×")) then
+                closeBtn = d; break
+            end
+        end
     end
     for _, d in ipairs(gui:GetDescendants()) do
-        if d ~= icon and (d:IsA("Frame") or d:IsA("ScrollingFrame") or d:IsA("CanvasGroup") or d:IsA("TextLabel") or d:IsA("ImageLabel") or d:IsA("TextButton") or d:IsA("ImageButton")) then
+        if d ~= closeBtn and (d:IsA("Frame") or d:IsA("ScrollingFrame") or d:IsA("CanvasGroup") or d:IsA("TextLabel") or d:IsA("ImageLabel") or d:IsA("TextButton") or d:IsA("ImageButton") or d:IsA("TextBox")) then
             local isParent = false
-            if icon then
-                local p = icon.Parent
+            if closeBtn then
+                local p = closeBtn.Parent
                 while p and p ~= gui do
                     if p == d then isParent = true; break end
                     p = p.Parent
@@ -102,6 +117,7 @@ local function hidePineWindowOnly(gui)
     end
 end
 
+-- Показать всё
 local function showPineWindow(gui)
     if not gui then return end
     gui.Enabled = true
@@ -110,6 +126,7 @@ local function showPineWindow(gui)
     end
 end
 
+-- Сделать иконку перетаскиваемой
 local function makePineDraggable(gui)
     if not gui then return end
     local btn = nil
@@ -186,13 +203,13 @@ local function findShop()
             for _, g in ipairs(c:GetChildren()) do
                 if g:IsA("ScreenGui") and not isOurs(g.Name) then
                     local gn = g.Name:lower()
-                    if gn:find("shop") or gn:find("store") or gn:find("pine") or gn:find("магаз") then return g end
+                    if gn:find("shop") or gn:find("store") or gn:find("магаз") then return g end
                     local hasShopText, hasTextBox = false, false
                     for _, d in ipairs(g:GetDescendants()) do
                         if d:IsA("TextBox") then hasTextBox = true end
                         if d:IsA("TextLabel") or d:IsA("TextButton") then
                             local t = tostring(d.Text):lower()
-                            if t:find("pinetree") or t:find("pine tree") or t:find("buy pine") or t:find("pine") or t:find("ёлки") or t:find("елки") or t:find("shop") or t:find("магазин") or t:find("купить") then hasShopText = true end
+                            if t:find("pinetree") or t:find("pine tree") or t:find("buy pine") or t:find("ёлки") or t:find("елки") or t:find("shop") or t:find("магазин") or t:find("купить") then hasShopText = true end
                         end
                     end
                     if hasShopText and hasTextBox then return g end
@@ -614,7 +631,7 @@ local function loadSoPeRa()
     end)
 end
 
--- При запуске SoPeRa СРАЗУ СКРЫВАЕМ (не показываем)
+-- при запуске НЕ грузим SoPeRa, просто чистим старый
 task.spawn(function()
     task.wait(1)
     unloadSoPeRa()
