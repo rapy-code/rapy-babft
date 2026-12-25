@@ -1,5 +1,5 @@
--- RapyScript v8.1 | BABFT FULL | TG: @mctirs_fnaf
-local V = "8.1"
+-- RapyScript v8.3 | BABFT FULL | TG: @mctirs_fnaf
+local V = "8.3"
 
 local RS = nil
 do
@@ -77,7 +77,7 @@ local afkDestinations = {
     CFrame.new(-54.331871, -345.398346, 9488.60645, -0.98221302, 0, 0.187770084, 0, 1, 0, -0.187770084, 0, -0.98221302),
 }
 
--- ===== HUD (СПРАВА СВЕРХУ) =====
+-- ===== HUD ПО ЦЕНТРУ СВЕРХУ =====
 local hudGui = Instance.new("ScreenGui")
 hudGui.Name = "RapyHUD"
 hudGui.ResetOnSpawn = false
@@ -88,8 +88,8 @@ local pill = Instance.new("Frame")
 pill.Name = "TopPill"
 pill.Size = UDim2.new(0, 0, 0, 34)
 pill.AutomaticSize = Enum.AutomaticSize.X
-pill.Position = UDim2.new(1, -16, 0, 12)
-pill.AnchorPoint = Vector2.new(1, 0)
+pill.Position = UDim2.new(0.5, 0, 0, 12)
+pill.AnchorPoint = Vector2.new(0.5, 0)
 pill.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
 pill.BackgroundTransparency = 0.25
 pill.BorderSizePixel = 0
@@ -175,8 +175,8 @@ timeIconLbl.Text = "T"
 local tpsPill = Instance.new("Frame")
 tpsPill.Name = "TpsPill"
 tpsPill.Size = UDim2.new(0, 100, 0, 28)
-tpsPill.Position = UDim2.new(1, -16, 0, 52)
-tpsPill.AnchorPoint = Vector2.new(1, 0)
+tpsPill.Position = UDim2.new(0.5, 0, 0, 52)
+tpsPill.AnchorPoint = Vector2.new(0.5, 0)
 tpsPill.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
 tpsPill.BackgroundTransparency = 0.25
 tpsPill.BorderSizePixel = 0
@@ -484,6 +484,7 @@ local function unload()
     for p, lines in pairs(skelLines) do for _, l in ipairs(lines) do pcall(function() l:Remove() end) end end
     skelLines = {}
     pcall(function() if hudGui then hudGui:Destroy() end end)
+    if rBtnGui then pcall(function() rBtnGui:Destroy() end) end
     for _, o in ipairs(CG:GetChildren()) do
         if o.Name~="Rayfield" and o.Name~="RapyScript" and isOurs(o.Name) then pcall(function() o:Destroy() end) end
     end
@@ -540,70 +541,19 @@ local function refGold() local g = readGold(); if g then S.Gold = g end end
 
 local W = RS:CreateWindow({ Name = "RapyScript", LoadingTitle = "RapyScript", LoadingSubtitle = "v"..V.." | TG: @mctirs_fnaf", KeySystem = false })
 
--- ===== КНОПКА "Открыть RapyScript": АВТО-ПОД HUD + ПЕРЕТАСКИВАНИЕ =====
-local rapyBtn = nil
-local rapyDragging, rapyDragOffset = false, nil
-
-local function setupRapyBtn(btn)
-    if not btn or btn:GetAttribute("RapyReady") then return end
-    btn:SetAttribute("RapyReady", true)
-    pcall(function()
-        btn.AnchorPoint = Vector2.new(1, 0)
-        btn.Position = UDim2.new(1, -16, 0, 84)
-        btn.Active = true
-        btn.AutoButtonColor = true
-    end)
-    btn.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            rapyDragging = true
-            rapyBtn = btn
-            rapyDragOffset = input.Position - btn.AbsolutePosition
-        end
-    end)
-end
-
-U.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
-        rapyDragging = false
-        rapyBtn = nil
-    end
-end)
-
-U.InputChanged:Connect(function(input)
-    if rapyDragging and rapyBtn then
-        if input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch then
-            local pos = input.Position - rapyDragOffset
-            rapyBtn.Position = UDim2.new(0, pos.X, 0, pos.Y)
-        end
-    end
-end)
-
-local function fixRayfieldButton()
+-- ===== СКРЫВАЕМ СТАРУЮ КНОПКУ "Открыть RapyScript" =====
+local function hideOldRapyBtn()
     for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
         if c then
             for _, o in ipairs(c:GetDescendants()) do
-                if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
-                    local ok, t = pcall(function() return o.Text end)
-                    if ok and type(t) == "string" then
-                        if t == "Rayfield Keybind" then o.Text = "RapyScript Keybind"
-                        elseif t == "Show Rayfield" then o.Text = "Открыть RapyScript"
-                        elseif t == "Hide Rayfield" then o.Text = "Скрыть RapyScript"
-                        elseif t == "Show RapyScript" then o.Text = "Открыть RapyScript"
-                        elseif t == "Hide RapyScript" then o.Text = "Скрыть RapyScript"
-                        elseif t:find("Rayfield") then o.Text = t:gsub("Rayfield", "RapyScript")
-                        elseif t:lower() == "button" then o.Visible = false; o.TextTransparency = 1 end
-                    end
-                end
-            end
-            for _, o in ipairs(c:GetDescendants()) do
-                if o:IsA("TextButton") or o:IsA("ImageButton") then
+                if o:IsA("TextButton") or o:IsA("ImageButton") or o:IsA("TextLabel") then
                     local ok, t = pcall(function() return o.Text end)
                     if ok and type(t) == "string"
                     and (t == "Открыть RapyScript" or t == "Скрыть RapyScript" or t == "Показать RapyScript" or t == "RapyScript Keybind") then
-                        setupRapyBtn(o)
+                        o.Visible = false
+                        o.TextTransparency = 1
+                        o.BackgroundTransparency = 1
+                        pcall(function() o.Parent.Visible = false end)
                     end
                 end
             end
@@ -612,10 +562,68 @@ local function fixRayfieldButton()
 end
 
 task.spawn(function()
-    for _ = 1, 120 do
-        task.wait(0.5); if UNLOADED then break end
-        pcall(fixRayfieldButton)
+    while not UNLOADED do
+        task.wait(0.5)
+        pcall(hideOldRapyBtn)
     end
+end)
+
+-- ===== КРУГЛАЯ ЧЁРНАЯ КНОПКА "R" В TOPBAR (РЯДОМ С МАГАЗИНОМ ROBLOX) =====
+local rBtnGui = Instance.new("ScreenGui")
+rBtnGui.Name = "RapyRButton"
+rBtnGui.ResetOnSpawn = false
+rBtnGui.IgnoreGuiInset = true
+rBtnGui.Parent = CG
+
+local rBtn = Instance.new("TextButton")
+rBtn.Name = "RapyRBtn"
+rBtn.Size = UDim2.new(0, 36, 0, 36)
+rBtn.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+rBtn.BackgroundTransparency = 0.1
+rBtn.BorderSizePixel = 0
+rBtn.Text = "R"
+rBtn.TextColor3 = Color3.fromRGB(255, 215, 0)
+rBtn.TextSize = 20
+rBtn.Font = Enum.Font.GothamBold
+rBtn.AutoButtonColor = true
+rBtn.Active = false
+rBtn.Position = UDim2.new(0, 150, 0, 8)
+rBtn.Parent = rBtnGui
+
+local rCorner = Instance.new("UICorner")
+rCorner.CornerRadius = UDim.new(1, 0)
+rCorner.Parent = rBtn
+
+local rStroke = Instance.new("UIStroke")
+rStroke.Color = Color3.fromRGB(255, 215, 0)
+rStroke.Thickness = 1.5
+rStroke.Transparency = 0.4
+rStroke.Parent = rBtn
+
+rBtn.MouseButton1Click:Connect(function()
+    pcall(function()
+        if RS and RS.Toggle then
+            RS:Toggle()
+        else
+            for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
+                if c then
+                    for _, g in ipairs(c:GetChildren()) do
+                        if g:IsA("ScreenGui") and (g.Name:find("Rayfield") or g.Name:find("RapyScript")) then
+                            for _, d in ipairs(g:GetDescendants()) do
+                                if d:IsA("TextButton") then
+                                    local ok, t = pcall(function() return d.Text end)
+                                    if ok and type(t) == "string" and t:find("RapyScript") then
+                                        clickButton(d)
+                                        break
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end)
 end)
 
 -- 1. FARM
@@ -1323,7 +1331,7 @@ trk(R.RenderStepped:Connect(function()
         end
         for p,d in pairs(btD) do if not seen[p] then d.Text.Visible=false; if not p.Parent then d.Text:Remove(); btD[p]=nil end end end
     else for _,d in pairs(btD) do d.Text.Visible=false end end
-    -- HUD UPDATE (ФИКС)
+    -- HUD UPDATE
     if S.HUD then
         hudGui.Enabled = true
         hudFpsCount = hudFpsCount + 1
@@ -1408,13 +1416,6 @@ task.spawn(function()
     while not UNLOADED do
         task.wait(2)
         if S.AutoRejoin then pcall(function() if LP.Parent==nil or not game:IsLoaded() then task.wait(3); TP:Teleport(537413528, LP) end end) end
-    end
-end)
-
-task.spawn(function()
-    while not UNLOADED do
-        task.wait(0.5)
-        pcall(fixRayfieldButton)
     end
 end)
 
