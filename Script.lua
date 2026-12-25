@@ -527,7 +527,7 @@ local function readGold()
 end
 local function refGold() local g = readGold(); if g then S.Gold = g end end
 
--- ===== ОКНО RAYFIELD (без ToggleKeybind) =====
+-- ===== ОКНО RAYFIELD =====
 local W = RS:CreateWindow({
     Name = "RapyScript",
     LoadingTitle = "RapyScript",
@@ -603,7 +603,6 @@ rStroke.Thickness = 1.5
 rStroke.Transparency = 0.4
 rStroke.Parent = rBtn
 
--- РАБОЧЕЕ открытие меню Rayfield
 local function openRapyMenu()
     local opened = false
     if RayfieldLib then
@@ -1376,13 +1375,13 @@ trk(R.RenderStepped:Connect(function()
         for p,d in pairs(btD) do if not seen[p] then d.Text.Visible=false; if not p.Parent then d.Text:Remove(); btD[p]=nil end end end
     else for _,d in pairs(btD) do d.Text.Visible=false end end
 
-    -- HUD UPDATE (ИСПРАВЛЕНО: защита от nil)
+    -- HUD UPDATE (ЗАЩИТА ОТ NIL)
     if S.HUD then
         hudGui.Enabled = true
-        hudFpsCount = (hudFpsCount or 0) + 1
+        hudFpsCount = (tonumber(hudFpsCount) or 0) + 1
         local now = tick()
         if now - hudFpsTimer >= 0.5 then
-            local fps = (hudFpsCount or 0) / math.max(now - hudFpsTimer, 0.001)
+            local fps = (tonumber(hudFpsCount) or 0) / math.max(now - hudFpsTimer, 0.001)
             hudFpsCount = 0
             hudFpsTimer = now
             hudFPS.Text = string.format("%d FPS", math.floor(tonumber(fps) or 0))
@@ -1394,9 +1393,11 @@ trk(R.RenderStepped:Connect(function()
                 if p and p.Value then ping = math.floor(p.Value) end
             end)
             hudPingVal = tonumber(ping) or 0
-            hudPing.Text = string.format("%d ms", hudPingVal)
+            hudPing.Text = string.format("%d ms", math.floor(hudPingVal))
             local dt = os.date("*t")
-            hudClock.Text = string.format("%02d:%02d", tonumber(dt.hour) or 0, tonumber(dt.minute) or 0)
+            local hh = (dt and tonumber(dt.hour)) or 0
+            local mm = (dt and tonumber(dt.minute)) or 0
+            hudClock.Text = string.format("%02d:%02d", hh, mm)
             local tps = 20
             pcall(function()
                 local s = game:GetService("Stats")
@@ -1466,9 +1467,7 @@ task.spawn(function()
     end
 end)
 
--- ============================================================
 -- SHOP LOAD + PINE TREE
--- ============================================================
 task.spawn(function()
     if UNLOADED then return end
     pcall(function() loadstring(game:HttpGet('https://guardscripts.com/loader/script?id=g_09dafbcd', true))() end)
