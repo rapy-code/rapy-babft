@@ -1,5 +1,5 @@
--- RapyScript v7.3 | BABFT FULL | TG: @mctirs_fnaf
-local V = "7.3"
+-- RapyScript v7.4 | BABFT FULL | TG: @mctirs_fnaf
+local V = "7.4"
 
 local RS = nil
 do
@@ -93,59 +93,150 @@ wmLine.From = Vector2.new(10, 32)
 wmLine.To = Vector2.new(250, 32)
 wmLine.Visible = true
 
--- ===== HUD =====
-local hudBg = Drawing.new("Square")
-hudBg.Filled = true
-hudBg.Color = Color3.fromRGB(0, 0, 0)
-hudBg.Transparency = 0.5
-hudBg.Thickness = 1
-hudBg.Position = Vector2.new(10, 45)
-hudBg.Size = Vector2.new(220, 110)
-hudBg.Visible = true
+-- ===== BEAUTIFUL HUD =====
+local hudGui = Instance.new("ScreenGui")
+hudGui.Name = "RapyHUD"
+hudGui.ResetOnSpawn = false
+hudGui.IgnoreGuiInset = true
+hudGui.Parent = CG
 
-local hudTitle = Drawing.new("Text")
-hudTitle.Text = "HUD"
-hudTitle.Size = 14
-hudTitle.Color = Color3.fromRGB(255, 100, 200)
-hudTitle.Outline = true
-hudTitle.OutlineColor = Color3.fromRGB(0, 0, 0)
-hudTitle.Position = Vector2.new(18, 48)
-hudTitle.Visible = true
+local pill = Instance.new("Frame")
+pill.Name = "TopPill"
+pill.Size = UDim2.new(0, 0, 0, 34)
+pill.Position = UDim2.new(0, 14, 0, 14)
+pill.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
+pill.BackgroundTransparency = 0.25
+pill.BorderSizePixel = 0
+pill.ClipsDescendants = true
+pill.Parent = hudGui
+local pillCorner = Instance.new("UICorner")
+pillCorner.CornerRadius = UDim.new(0, 17)
+pillCorner.Parent = pill
+local pillStroke = Instance.new("UIStroke")
+pillStroke.Color = Color3.fromRGB(60, 60, 70)
+pillStroke.Thickness = 1
+pillStroke.Transparency = 0.4
+pillStroke.Parent = pill
+local pillLayout = Instance.new("UIListLayout")
+pillLayout.FillDirection = Enum.FillDirection.Horizontal
+pillLayout.Padding = UDim.new(0, 10)
+pillLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+pillLayout.SortOrder = Enum.SortOrder.LayoutOrder
+pillLayout.Parent = pill
+local pillPadding = Instance.new("UIPadding")
+pillPadding.PaddingLeft = UDim.new(0, 12)
+pillPadding.PaddingRight = UDim.new(0, 12)
+pillPadding.Parent = pill
 
-local hudFPS = Drawing.new("Text")
-hudFPS.Size = 16
-hudFPS.Color = Color3.fromRGB(0, 255, 0)
-hudFPS.Outline = true
-hudFPS.OutlineColor = Color3.fromRGB(0, 0, 0)
-hudFPS.Position = Vector2.new(18, 70)
-hudFPS.Visible = true
+local function makeHudItem(order, iconColor, textColor, initText)
+    local item = Instance.new("Frame")
+    item.Name = "Item"..order
+    item.Size = UDim2.new(0, 0, 0, 24)
+    item.AutomaticSize = Enum.AutomaticSize.X
+    item.BackgroundTransparency = 1
+    item.LayoutOrder = order
+    item.Parent = pill
 
-local hudPing = Drawing.new("Text")
-hudPing.Size = 16
-hudPing.Color = Color3.fromRGB(255, 255, 0)
-hudPing.Outline = true
-hudPing.OutlineColor = Color3.fromRGB(0, 0, 0)
-hudPing.Position = Vector2.new(18, 92)
-hudPing.Visible = true
+    local itemLayout = Instance.new("UIListLayout")
+    itemLayout.FillDirection = Enum.FillDirection.Horizontal
+    itemLayout.Padding = UDim.new(0, 5)
+    itemLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+    itemLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    itemLayout.Parent = item
 
-local hudGold = Drawing.new("Text")
-hudGold.Size = 16
-hudGold.Color = Color3.fromRGB(255, 215, 0)
-hudGold.Outline = true
-hudGold.OutlineColor = Color3.fromRGB(0, 0, 0)
-hudGold.Position = Vector2.new(18, 114)
-hudGold.Visible = true
+    local icon = Instance.new("Frame")
+    icon.Size = UDim2.new(0, 16, 0, 16)
+    icon.BackgroundColor3 = iconColor
+    icon.BackgroundTransparency = 0.15
+    icon.BorderSizePixel = 0
+    icon.LayoutOrder = 0
+    icon.Parent = item
+    local iconCorner = Instance.new("UICorner")
+    iconCorner.CornerRadius = UDim.new(1, 0)
+    iconCorner.Parent = icon
 
-local hudPos = Drawing.new("Text")
-hudPos.Size = 16
-hudPos.Color = Color3.fromRGB(200, 200, 255)
-hudPos.Outline = true
-hudPos.OutlineColor = Color3.fromRGB(0, 0, 0)
-hudPos.Position = Vector2.new(18, 136)
-hudPos.Visible = true
+    local iconLabel = Instance.new("TextLabel")
+    iconLabel.Size = UDim2.new(1, 0, 1, 0)
+    iconLabel.BackgroundTransparency = 1
+    iconLabel.Text = ""
+    iconLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    iconLabel.TextScaled = true
+    iconLabel.Font = Enum.Font.GothamBold
+    iconLabel.Parent = icon
+
+    local text = Instance.new("TextLabel")
+    text.Size = UDim2.new(0, 0, 0, 22)
+    text.AutomaticSize = Enum.AutomaticSize.X
+    text.BackgroundTransparency = 1
+    text.Text = initText
+    text.TextColor3 = textColor
+    text.TextSize = 15
+    text.Font = Enum.Font.GothamMedium
+    text.TextXAlignment = Enum.TextXAlignment.Left
+    text.LayoutOrder = 1
+    text.Parent = item
+
+    return item, icon, iconLabel, text
+end
+
+local _, fpsIcon, fpsIconLbl, hudFPS = makeHudItem(1, Color3.fromRGB(120, 90, 255), Color3.fromRGB(235, 235, 245), "0 FPS")
+fpsIconLbl.Text = "F"
+local _, pingIcon, pingIconLbl, hudPing = makeHudItem(2, Color3.fromRGB(255, 90, 120), Color3.fromRGB(235, 235, 245), "0 ms")
+pingIconLbl.Text = "P"
+local _, timeIcon, timeIconLbl, hudClock = makeHudItem(3, Color3.fromRGB(255, 150, 80), Color3.fromRGB(235, 235, 245), "00:00:00")
+timeIconLbl.Text = "T"
+
+-- ===== TPS PILL =====
+local tpsPill = Instance.new("Frame")
+tpsPill.Name = "TpsPill"
+tpsPill.Size = UDim2.new(0, 100, 0, 26)
+tpsPill.Position = UDim2.new(0.5, -50, 0, 52)
+tpsPill.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
+tpsPill.BackgroundTransparency = 0.25
+tpsPill.BorderSizePixel = 0
+tpsPill.Parent = hudGui
+local tpsCorner = Instance.new("UICorner")
+tpsCorner.CornerRadius = UDim.new(0, 13)
+tpsCorner.Parent = tpsPill
+local tpsStroke = Instance.new("UIStroke")
+tpsStroke.Color = Color3.fromRGB(60, 60, 70)
+tpsStroke.Thickness = 1
+tpsStroke.Transparency = 0.4
+tpsStroke.Parent = tpsPill
+
+local tpsIcon = Instance.new("Frame")
+tpsIcon.Size = UDim2.new(0, 16, 0, 16)
+tpsIcon.Position = UDim2.new(0, 10, 0.5, -8)
+tpsIcon.BackgroundColor3 = Color3.fromRGB(120, 90, 255)
+tpsIcon.BackgroundTransparency = 0.15
+tpsIcon.BorderSizePixel = 0
+tpsIcon.Parent = tpsPill
+local tpsIconCorner = Instance.new("UICorner")
+tpsIconCorner.CornerRadius = UDim.new(1, 0)
+tpsIconCorner.Parent = tpsIcon
+local tpsIconLbl = Instance.new("TextLabel")
+tpsIconLbl.Size = UDim2.new(1, 0, 1, 0)
+tpsIconLbl.BackgroundTransparency = 1
+tpsIconLbl.Text = "T"
+tpsIconLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+tpsIconLbl.TextScaled = true
+tpsIconLbl.Font = Enum.Font.GothamBold
+tpsIconLbl.Parent = tpsIcon
+
+local tpsText = Instance.new("TextLabel")
+tpsText.Size = UDim2.new(1, -40, 1, 0)
+tpsText.Position = UDim2.new(0, 32, 0, 0)
+tpsText.BackgroundTransparency = 1
+tpsText.Text = "20,0 TPS"
+tpsText.TextColor3 = Color3.fromRGB(235, 235, 245)
+tpsText.TextSize = 15
+tpsText.Font = Enum.Font.GothamMedium
+tpsText.TextXAlignment = Enum.TextXAlignment.Left
+tpsText.Parent = tpsPill
 
 local hudFpsCount, hudFpsTimer = 0, tick()
 local hudPingVal = 0
+local hudStartTime = tick()
 
 -- ===== SKELETON BONES =====
 local skelBones = {
@@ -219,7 +310,7 @@ local function renderSkeleton()
     end
 end
 
--- ===== УТИЛИТЫ КЛИКА / ВВОДА =====
+-- ===== CLICK / INPUT UTILS =====
 local function realClick(btn)
     if not btn or not btn.Parent then return false end
     local pos = btn.AbsolutePosition
@@ -446,12 +537,7 @@ local function unload()
     skelLines = {}
     pcall(function() wmText:Remove() end)
     pcall(function() wmLine:Remove() end)
-    pcall(function() hudBg:Remove() end)
-    pcall(function() hudTitle:Remove() end)
-    pcall(function() hudFPS:Remove() end)
-    pcall(function() hudPing:Remove() end)
-    pcall(function() hudGold:Remove() end)
-    pcall(function() hudPos:Remove() end)
+    pcall(function() if hudGui then hudGui:Destroy() end end)
     for _, o in ipairs(CG:GetChildren()) do
         if o.Name~="Rayfield" and o.Name~="RapyScript" and isOurs(o.Name) then pcall(function() o:Destroy() end) end
     end
@@ -532,7 +618,7 @@ task.spawn(function()
     end
 end)
 
--- 1. ФАРМ (AFK)
+-- 1. FARM (AFK)
 local FT = W:CreateTab("Фарм", 4483362458)
 local fSt, fCnt = FT:CreateLabel("Статус: выкл"), FT:CreateLabel("Забегов: 0")
 
@@ -681,7 +767,7 @@ trk(LP.CharacterAdded:Connect(function()
     end
 end))
 
--- 2. МАГАЗИН
+-- 2. SHOP
 local ST = W:CreateTab("Магазин", 4483362458)
 local stL, pL, cL, gL, vL = ST:CreateLabel("Статус: загрузка..."), ST:CreateLabel("Цена: "..PRICE..G), ST:CreateLabel("Покупка: 1 × "..PRICE.." = "..PRICE.."G"), ST:CreateLabel("Голда: ..."), ST:CreateLabel("Вердикт: —")
 local qtyIn = ST:CreateInput({Name="Сколько ёлок купить", PlaceholderText="Например: 25", RemoveTextAfterFocusLost=false, Callback=function(t) local n=tonumber(t); if n and n>=1 then S.Qty=math.floor(n) end end})
@@ -763,7 +849,7 @@ buyDD = ST:CreateDropdown({Name="Предмет", Options={}, CurrentOption={}, 
 ST:CreateButton({Name="Обновить список", Callback=function() local l=scanBuy(); if #l==0 then RS:Notify({Title="RapyScript", Content="Не найдено", Duration=2}) else buyDD:Refresh(l,true) end end})
 ST:CreateButton({Name="Сбросить (Все Buy)", Callback=function() S.AutoBuyItem=""; buyDD:Refresh(scanBuy(),true) end})
 
--- 3. ДВИЖЕНИЕ
+-- 3. MOVEMENT
 local MT = W:CreateTab("Движение", 4483362458)
 MT:CreateButton({Name="Запустить окно Fly V4", Callback=function() loadstring(game:HttpGet("https://scriptblox.com/raw/Universal-Script-Fly-V4-modern-244457"))() end})
 UI.Speed = MT:CreateToggle({Name="Speed", CurrentValue=false, Callback=function(v) S.Speed=v; if not v then local h=HUM(); if h then h.WalkSpeed=16 end end end})
@@ -786,7 +872,7 @@ end})
 trk(LP.CharacterAdded:Connect(function() task.wait(0.5); if S.God then local h=HUM(); if h then h.MaxHealth=math.huge; h.Health=math.huge; h.BreakJointsOnDeath=false end end; if S.Speed then local h=HUM(); if h then h.WalkSpeed=S.WalkSpeed end end; local r=HRP(); if r then goodCF=r.CFrame end end))
 trk(U.JumpRequest:Connect(function() if S.InfJump then local h=HUM(); if h and h.Health>0 and h.FloorMaterial==Enum.Material.Air then pcall(function() h:ChangeState(Enum.HumanoidStateType.Jumping) end) end end end))
 
--- 4. ТЕЛЕПОРТЫ
+-- 4. TELEPORTS
 local TT = W:CreateTab("Телепорты", 4483362458)
 local function tpCF(cf)
     local h=HRP(); if not h then return false end
@@ -848,7 +934,7 @@ local function tpName(l, ns) for _,d in ipairs(workspace:GetDescendants()) do if
 TT:CreateButton({Name="Waterfall", Callback=function() tpName("Waterfall",{"waterfall","secret","hidden"}) end})
 TT:CreateButton({Name="Crystal Cave", Callback=function() tpName("Crystal Cave",{"crystal","cave","portal"}) end})
 
--- 4.5. СТРОЙКА (SoPeRa AutoB)
+-- 4.5 BUILDING (SoPeRa AutoB)
 local BDT = W:CreateTab("Стройка", 4483362458)
 local SOPERA_URL = "https://raw.githubusercontent.com/Pedrinosop/Babft/refs/heads/main/AutoB"
 local soperaLoaded = false
@@ -893,7 +979,7 @@ BDT:CreateButton({Name="Статус SoPeRa", Callback=function()
     RS:Notify({Title="RapyScript", Content = ok and "SoPeRa: загружен ✅" or "SoPeRa: не загружен ❌", Duration=3})
 end})
 
--- 5. ИГРОКИ
+-- 5. PLAYERS
 local PT = W:CreateTab("Игроки", 4483362458)
 local function plist() local t={}; for _,p in ipairs(P:GetPlayers()) do if p~=LP then table.insert(t, p.Name) end end; return t end
 local pDD = PT:CreateDropdown({Name="Выбрать игрока", Options=plist(), CurrentOption={}, Callback=function(o) selP=P:FindFirstChild(type(o)=="table" and o[1] or o) end})
@@ -944,7 +1030,7 @@ PT:CreateButton({Name="Разморозить всех", Callback=function()
     S.FreezeAll=false; S.FreezeTarget=false; if UI.FreezeAll then UI.FreezeAll:Set(false) end
 end})
 
--- 7. ВИЗУАЛ
+-- 7. VISUALS
 local VT = W:CreateTab("Визуал", 4483362458)
 VT:CreateToggle({Name="ESP вкл", CurrentValue=false, Callback=function(v) S.ESP=v end})
 VT:CreateToggle({Name="Рамка", CurrentValue=true, Callback=function(v) S.Box=v end})
@@ -953,7 +1039,7 @@ VT:CreateToggle({Name="Линия", CurrentValue=true, Callback=function(v) S.Li
 VT:CreateToggle({Name="HP", CurrentValue=true, Callback=function(v) S.HP=v end})
 VT:CreateToggle({Name="Дистанция", CurrentValue=true, Callback=function(v) S.Dist=v end})
 VT:CreateToggle({Name="Skeleton ESP", CurrentValue=false, Callback=function(v) S.Skeleton=v end})
-VT:CreateToggle({Name="HUD (FPS/ping/голда/позиция)", CurrentValue=true, Callback=function(v) S.HUD=v end})
+VT:CreateToggle({Name="HUD (FPS/ping/время)", CurrentValue=true, Callback=function(v) S.HUD=v end})
 VT:CreateDivider(); VT:CreateSection("ESP стрелка за экраном")
 VT:CreateToggle({Name="Стрелка за экраном", CurrentValue=false, Callback=function(v) S.OffscreenArrow=v end})
 VT:CreateSlider({Name="Дистанция стрелки от края", Range={20,120}, Increment=5, CurrentValue=40, Callback=function(v) S.ArrowMargin=v end})
@@ -992,7 +1078,7 @@ end})
 VT:CreateToggle({Name="FOV вкл", CurrentValue=false, Callback=function(v) S.FOVOn=v end})
 VT:CreateSlider({Name="FOV", Range={70,120}, Increment=5, CurrentValue=70, Callback=function(v) S.FOV=v end})
 
--- 8. ФЕЙКИ
+-- 8. FAKES
 local FK = W:CreateTab("Фейки", 4483362458)
 local function fScreen(txt, col, dur)
     dur=dur or 5
@@ -1005,7 +1091,7 @@ end
 FK:CreateButton({Name="Фейк-кик (5с)", Callback=function() fScreen("Вы были исключены.\nKicked by server.", Color3.new(1,1,1), 5) end})
 FK:CreateButton({Name="Фейк-бан (5с)", Callback=function() fScreen("🚫 ВЫ ЗАБАНЕНЫ 🚫\nPermanent ban.", Color3.fromRGB(255,40,40), 5) end})
 
--- 9. ГОЛДА
+-- 9. GOLD
 local GT = W:CreateTab("Голда", 4483362458)
 local function fGold(a, nick)
     local target = nick and P:FindFirstChild(nick) or LP
@@ -1037,7 +1123,7 @@ GT:CreateButton({Name="Фейк +100000 G (себе)", Callback=function()
     fGold(cur + 100000, nil)
 end})
 
--- 10. КВЕСТЫ
+-- 10. QUESTS
 local QT = W:CreateTab("Квесты", 4483362458)
 local QL = {"Cloud","Dragon","Find Me","Soccer","The Box","Thin Ice","Target","Ramp"}
 local function qAct(a, qn)
@@ -1072,7 +1158,7 @@ QT:CreateButton({Name="Выполнить все", Callback=function()
 end})
 QT:CreateButton({Name="Сдать", Callback=function() qAct("Close","") end})
 
--- 11. НАСТРОЙКИ
+-- 11. SETTINGS
 local SetT = W:CreateTab("Настройки", 4483362458)
 SetT:CreateToggle({Name="Anti-Void", CurrentValue=true, Callback=function(v) S.AntiVoid=v end})
 SetT:CreateToggle({Name="Автозапуск (после ТП)", CurrentValue=getgenv().RapyAutoRun, Callback=function(v) setAuto(v) end})
@@ -1103,7 +1189,7 @@ end})
 SetT:CreateDivider(); SetT:CreateSection("Unload")
 SetT:CreateButton({Name="Выгрузить скрипт (Unload)", Callback=unload})
 
--- 12. КЕЙБИНДЫ
+-- 12. KEYBINDS
 local KT = W:CreateTab("Кейбинды", 4483362458)
 KT:CreateKeybind({Name="Автофарм", CurrentKeybind="F", Callback=function(st) if st and not UNLOADED then UI.Farm:Set(not S.Farm) end end})
 KT:CreateKeybind({Name="Fly V4 GUI", CurrentKeybind="G", Callback=function(st) if st and not UNLOADED then pcall(function() loadstring(game:HttpGet("https://scriptblox.com/raw/Universal-Script-Fly-V4-modern-244457"))() end) end end})
@@ -1114,7 +1200,7 @@ KT:CreateKeybind({Name="Freeze All", CurrentKeybind="Z", Callback=function(st) i
 KT:CreateKeybind({Name="AutoChest", CurrentKeybind="X", Callback=function(st) if st and not UNLOADED then UI.AutoChest:Set(not S.AutoChest) end end})
 KT:CreateKeybind({Name="Unload", CurrentKeybind="End", Callback=function(st) if st then unload() end end})
 
--- 13. КРЕДИТЫ
+-- 13. CREDITS
 local CT = W:CreateTab("Кредиты", 4483362458)
 CT:CreateLabel("RapyScript v"..V)
 CT:CreateLabel("Telegram канал: @mctirs_fnaf")
@@ -1288,35 +1374,47 @@ trk(R.RenderStepped:Connect(function()
     else for _,d in pairs(btD) do d.Text.Visible=false end end
     -- HUD update
     if S.HUD then
-        hudBg.Visible = true; hudTitle.Visible = true
-        hudFPS.Visible = true; hudPing.Visible = true; hudGold.Visible = true; hudPos.Visible = true
+        hudGui.Enabled = true
         hudFpsCount = hudFpsCount + 1
         local now = tick()
-        if now - hudFpsTimer >= 1 then
+        if now - hudFpsTimer >= 0.5 then
             local fps = hudFpsCount / (now - hudFpsTimer)
             hudFpsCount = 0; hudFpsTimer = now
-            hudFPS.Text = string.format("FPS: %d", math.floor(fps))
+            hudFPS.Text = string.format("%d FPS", math.floor(fps))
             pcall(function()
                 local stats = game:GetService("Stats")
                 local p = stats:FindFirstChild("Network") and stats.Network:FindFirstChild("Ping")
                 if p then hudPingVal = math.floor(p.Value) end
             end)
-            hudPing.Text = string.format("Ping: %d ms", hudPingVal)
-            hudGold.Text = string.format("Gold: %d G", S.Gold or 0)
-            local h = HRP()
-            if h then
-                local p = h.Position
-                hudPos.Text = string.format("Pos: %.0f, %.0f, %.0f", p.X, p.Y, p.Z)
+            hudPing.Text = string.format("%d ms", hudPingVal)
+            local elapsed = tick() - hudStartTime
+            local hh = math.floor(elapsed / 3600)
+            local mm = math.floor((elapsed % 3600) / 60)
+            local ss = math.floor(elapsed % 60)
+            hudClock.Text = string.format("%02d:%02d:%02d", hh, mm, ss)
+            local tps = 20
+            pcall(function()
+                local s = game:GetService("Stats")
+                local item = s:FindFirstChild("Workspace") and s.Workspace:FindFirstChild("Heartbeat")
+                if item then tps = 1 / (item:FindFirstChild("value") and item.value.Value or 0.05) end
+            end)
+            tpsText.Text = string.format("%.1f TPS", math.min(60, tps)):gsub("%.", ",")
+            local items = pill:GetChildren()
+            local total = 24
+            for _, c in ipairs(items) do
+                if c:IsA("Frame") and c.Name:sub(1,4) == "Item" then
+                    total = total + c.AbsoluteSize.X + 10
+                end
             end
+            pill.Size = UDim2.new(0, total + 6, 0, 34)
         end
     else
-        hudBg.Visible = false; hudTitle.Visible = false
-        hudFPS.Visible = false; hudPing.Visible = false; hudGold.Visible = false; hudPos.Visible = false
+        hudGui.Enabled = false
     end
     renderSkeleton()
 end))
 
--- ФОНОВЫЕ ЦИКЛЫ
+-- BACKGROUND LOOPS
 task.spawn(function()
     while not UNLOADED do
         task.wait(0.8)
@@ -1362,7 +1460,7 @@ task.spawn(function()
 end)
 
 -- ============================================================
--- ЗАГРУЗКА МАГАЗИНА + PINE TREE
+-- SHOP LOAD + PINE TREE
 -- ============================================================
 task.spawn(function()
     if UNLOADED then return end
