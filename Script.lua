@@ -527,13 +527,12 @@ local function readGold()
 end
 local function refGold() local g = readGold(); if g then S.Gold = g end end
 
--- ===== ОКНО RAYFIELD (с ToggleKeybind = R) =====
+-- ===== ОКНО RAYFIELD (без ToggleKeybind) =====
 local W = RS:CreateWindow({
     Name = "RapyScript",
     LoadingTitle = "RapyScript",
     LoadingSubtitle = "v"..V.." | TG: @mctirs_fnaf",
     KeySystem = false,
-    ToggleKeybind = Enum.KeyCode.R,
 })
 
 -- ===== СКРЫВАЕМ СТАРУЮ КНОПКУ =====
@@ -570,7 +569,7 @@ task.spawn(function()
     end
 end)
 
--- ===== КНОПКА "R" В TOPBAR (РОВНО В РЯД С ИКОНКАМИ) =====
+-- ===== КНОПКА "R" В TOPBAR (РАБОЧАЯ) =====
 local rBtnGui = Instance.new("ScreenGui")
 rBtnGui.Name = "RapyRButton"
 rBtnGui.ResetOnSpawn = false
@@ -580,13 +579,13 @@ rBtnGui.Parent = CG
 
 local rBtn = Instance.new("TextButton")
 rBtn.Name = "RapyRBtn"
-rBtn.Size = UDim2.new(0, 34, 0, 34)
+rBtn.Size = UDim2.new(0, 36, 0, 36)
 rBtn.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
 rBtn.BackgroundTransparency = 0.1
 rBtn.BorderSizePixel = 0
 rBtn.Text = "R"
 rBtn.TextColor3 = Color3.fromRGB(255, 215, 0)
-rBtn.TextSize = 18
+rBtn.TextSize = 20
 rBtn.Font = Enum.Font.GothamBold
 rBtn.AutoButtonColor = true
 rBtn.Active = true
@@ -604,50 +603,71 @@ rStroke.Thickness = 1.5
 rStroke.Transparency = 0.4
 rStroke.Parent = rBtn
 
--- Открытие меню: РАБОЧИЙ способ для Rayfield
+-- РАБОЧЕЕ открытие меню Rayfield
 local function openRapyMenu()
+    local opened = false
     if RayfieldLib then
-        for _, m in ipairs({"Toggle", "SetVisible", "Open", "Show"}) do
+        for _, m in ipairs({"Toggle", "Open", "Show", "SetVisible"}) do
             if type(RayfieldLib[m]) == "function" then
-                local ok = pcall(function() RayfieldLib[m](RayfieldLib, true) end)
-                if ok then return true end
+                local ok = pcall(function()
+                    if m == "Toggle" then RayfieldLib:Toggle()
+                    elseif m == "SetVisible" then RayfieldLib:SetVisible(true)
+                    else RayfieldLib[m](RayfieldLib) end
+                end)
+                if ok then opened = true; break end
             end
         end
     end
-    if W then
-        for _, m in ipairs({"Toggle", "SetVisible", "Open", "Show"}) do
+    if not opened and W then
+        for _, m in ipairs({"Toggle", "Open", "Show", "SetVisibility", "SetVisible"}) do
             if type(W[m]) == "function" then
-                local ok = pcall(function() W[m](W, true) end)
-                if ok then return true end
+                local ok = pcall(function()
+                    if m == "SetVisibility" or m == "SetVisible" then W[m](W, true)
+                    else W[m](W) end
+                end)
+                if ok then opened = true; break end
             end
         end
     end
-    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
-        if c then
-            for _, o in ipairs(c:GetDescendants()) do
-                if o:IsA("TextButton") or o:IsA("ImageButton") then
-                    local ok, t = pcall(function() return o.Text end)
-                    if ok and type(t) == "string" then
-                        local tl = t:lower()
-                        if tl:find("show rayfield") or tl:find("hide rayfield")
-                        or tl:find("открыть rapyscript") or tl:find("скрыть rapyscript")
-                        or tl:find("показать rapyscript") then
-                            o.Visible = true
-                            if o.Parent and o.Parent:IsA("GuiObject") then o.Parent.Visible = true end
-                            clickButton(o)
-                            task.wait(0.15)
-                            return true
+    if not opened then
+        for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
+            if c then
+                for _, o in ipairs(c:GetDescendants()) do
+                    if o:IsA("TextButton") or o:IsA("ImageButton") then
+                        local ok, t = pcall(function() return o.Text end)
+                        if ok and type(t) == "string" then
+                            local tl = t:lower()
+                            if tl:find("show rayfield") or tl:find("hide rayfield")
+                            or tl:find("открыть rapyscript") or tl:find("скрыть rapyscript")
+                            or tl:find("показать rapyscript") then
+                                o.Visible = true
+                                if o.Parent and o.Parent:IsA("GuiObject") then o.Parent.Visible = true end
+                                clickButton(o)
+                                task.wait(0.15)
+                                opened = true
+                                break
+                            end
                         end
                     end
                 end
+                if opened then break end
             end
         end
     end
-    return false
+    return opened
 end
 
 rBtn.MouseButton1Click:Connect(function()
-    openRapyMenu()
+    local ok = openRapyMenu()
+    if not ok then
+        RS:Notify({Title="RapyScript", Content="Меню не открылось. Проверь RayfieldLib.", Duration=3})
+    end
+end)
+
+U.InputBegan:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.R and not U:GetFocusedTextBox() then
+        openRapyMenu()
+    end
 end)
 
 -- 1. FARM
