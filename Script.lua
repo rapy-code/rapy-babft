@@ -1,5 +1,5 @@
--- RapyScript v8.0 | BABFT FULL | TG: @mctirs_fnaf
-local V = "8.0"
+-- RapyScript v8.1 | BABFT FULL | TG: @mctirs_fnaf
+local V = "8.1"
 
 local RS = nil
 do
@@ -77,7 +77,7 @@ local afkDestinations = {
     CFrame.new(-54.331871, -345.398346, 9488.60645, -0.98221302, 0, 0.187770084, 0, 1, 0, -0.187770084, 0, -0.98221302),
 }
 
--- ===== HUD =====
+-- ===== HUD (СПРАВА СВЕРХУ) =====
 local hudGui = Instance.new("ScreenGui")
 hudGui.Name = "RapyHUD"
 hudGui.ResetOnSpawn = false
@@ -88,8 +88,8 @@ local pill = Instance.new("Frame")
 pill.Name = "TopPill"
 pill.Size = UDim2.new(0, 0, 0, 34)
 pill.AutomaticSize = Enum.AutomaticSize.X
-pill.Position = UDim2.new(0.5, 0, 0, 12)
-pill.AnchorPoint = Vector2.new(0.5, 0)
+pill.Position = UDim2.new(1, -16, 0, 12)
+pill.AnchorPoint = Vector2.new(1, 0)
 pill.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
 pill.BackgroundTransparency = 0.25
 pill.BorderSizePixel = 0
@@ -172,12 +172,11 @@ pingIconLbl.Text = "P"
 local _, timeIcon, timeIconLbl, hudClock = makeHudItem(3, Color3.fromRGB(255, 150, 80), Color3.fromRGB(235, 235, 245), "00:00:00")
 timeIconLbl.Text = "T"
 
--- ===== TPS PILL =====
 local tpsPill = Instance.new("Frame")
 tpsPill.Name = "TpsPill"
 tpsPill.Size = UDim2.new(0, 100, 0, 28)
-tpsPill.Position = UDim2.new(0.5, 0, 0, 52)
-tpsPill.AnchorPoint = Vector2.new(0.5, 0)
+tpsPill.Position = UDim2.new(1, -16, 0, 52)
+tpsPill.AnchorPoint = Vector2.new(1, 0)
 tpsPill.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
 tpsPill.BackgroundTransparency = 0.25
 tpsPill.BorderSizePixel = 0
@@ -220,6 +219,11 @@ tpsText.TextSize = 15
 tpsText.Font = Enum.Font.GothamMedium
 tpsText.TextXAlignment = Enum.TextXAlignment.Left
 tpsText.Parent = tpsPill
+
+-- ===== ПЕРЕМЕННЫЕ HUD =====
+local hudFpsCount, hudFpsTimer = 0, tick()
+local hudPingVal = 0
+local hudStartTime = tick()
 
 -- ===== SKELETON =====
 local skelBones = {
@@ -536,7 +540,7 @@ local function refGold() local g = readGold(); if g then S.Gold = g end end
 
 local W = RS:CreateWindow({ Name = "RapyScript", LoadingTitle = "RapyScript", LoadingSubtitle = "v"..V.." | TG: @mctirs_fnaf", KeySystem = false })
 
--- ===== КНОПКА "Открыть RapyScript": АВТО-ПОД TPS + ПЕРЕТАСКИВАНИЕ =====
+-- ===== КНОПКА "Открыть RapyScript": АВТО-ПОД HUD + ПЕРЕТАСКИВАНИЕ =====
 local rapyBtn = nil
 local rapyDragging, rapyDragOffset = false, nil
 
@@ -544,8 +548,8 @@ local function setupRapyBtn(btn)
     if not btn or btn:GetAttribute("RapyReady") then return end
     btn:SetAttribute("RapyReady", true)
     pcall(function()
-        btn.AnchorPoint = Vector2.new(0.5, 0)
-        btn.Position = UDim2.new(0.5, 0, 0, 84)
+        btn.AnchorPoint = Vector2.new(1, 0)
+        btn.Position = UDim2.new(1, -16, 0, 84)
         btn.Active = true
         btn.AutoButtonColor = true
     end)
@@ -1319,30 +1323,40 @@ trk(R.RenderStepped:Connect(function()
         end
         for p,d in pairs(btD) do if not seen[p] then d.Text.Visible=false; if not p.Parent then d.Text:Remove(); btD[p]=nil end end end
     else for _,d in pairs(btD) do d.Text.Visible=false end end
+    -- HUD UPDATE (ФИКС)
     if S.HUD then
         hudGui.Enabled = true
         hudFpsCount = hudFpsCount + 1
         local now = tick()
         if now - hudFpsTimer >= 0.5 then
             local fps = hudFpsCount / (now - hudFpsTimer)
-            hudFpsCount = 0; hudFpsTimer = now
+            hudFpsCount = 0
+            hudFpsTimer = now
             hudFPS.Text = string.format("%d FPS", math.floor(fps))
+
+            local ping = 0
             pcall(function()
                 local stats = game:GetService("Stats")
-                local p = stats:FindFirstChild("Network") and stats.Network:FindFirstChild("Ping")
-                if p then hudPingVal = math.floor(p.Value) end
+                local net = stats:FindFirstChild("Network")
+                local p = net and net:FindFirstChild("Ping")
+                if p then ping = math.floor(p.Value) end
             end)
+            hudPingVal = ping
             hudPing.Text = string.format("%d ms", hudPingVal)
+
             local elapsed = tick() - hudStartTime
             local hh = math.floor(elapsed / 3600)
             local mm = math.floor((elapsed % 3600) / 60)
             local ss = math.floor(elapsed % 60)
             hudClock.Text = string.format("%02d:%02d:%02d", hh, mm, ss)
+
             local tps = 20
             pcall(function()
                 local s = game:GetService("Stats")
-                local item = s:FindFirstChild("Workspace") and s.Workspace:FindFirstChild("Heartbeat")
-                if item then tps = 1 / (item:FindFirstChild("value") and item.value.Value or 0.05) end
+                local ws = s:FindFirstChild("Workspace")
+                local hb = ws and ws:FindFirstChild("Heartbeat")
+                local val = hb and hb:FindFirstChild("value")
+                if val and val.Value and val.Value > 0 then tps = 1 / val.Value end
             end)
             tpsText.Text = string.format("%.1f TPS", math.min(60, tps)):gsub("%.", ",")
         end
