@@ -1,5 +1,5 @@
--- RapyScript v8.7 | BABFT FULL | TG: @mctirs_fnaf
-local V = "8.7"
+-- RapyScript v8.8 | BABFT FULL | TG: @mctirs_fnaf
+local V = "8.8"
 
 local RS = nil
 do
@@ -576,7 +576,7 @@ task.spawn(function()
     end
 end)
 
--- ===== КНОПКА "R" В TOPBAR (РАБОЧАЯ, ЧЕРЕЗ ВИДИМОСТЬ ОКНА RAYFIELD) =====
+-- ===== КНОПКА "R" В TOPBAR (РАБОЧАЯ, УСИЛЕННАЯ) =====
 local rBtnGui = Instance.new("ScreenGui")
 rBtnGui.Name = "RapyRButton"
 rBtnGui.ResetOnSpawn = false
@@ -609,26 +609,8 @@ rStroke.Thickness = 1.5
 rStroke.Transparency = 0.35
 rStroke.Parent = rBtn
 
-local function findRayfieldWindow()
-    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
-        if c then
-            for _, g in ipairs(c:GetChildren()) do
-                if g:IsA("ScreenGui") and (g.Name:lower():find("rayfield") or g.Name:lower():find("rapyscript")) then
-                    local mainFrame = nil
-                    for _, d in ipairs(g:GetDescendants()) do
-                        if d:IsA("Frame") and d.Size.X.Offset > 200 and d.Size.Y.Offset > 200 then
-                            mainFrame = d; break
-                        end
-                    end
-                    return g, mainFrame
-                end
-            end
-        end
-    end
-    return nil, nil
-end
-
 local function toggleRayfield()
+    -- 1) API
     local apiOk = pcall(function()
         if RS then
             if type(RS.Toggle) == "function" then RS:Toggle(); return true end
@@ -638,12 +620,40 @@ local function toggleRayfield()
     end)
     if apiOk then return end
 
-    local gui, mainFrame = findRayfieldWindow()
-    if gui and mainFrame then
-        mainFrame.Visible = not mainFrame.Visible
+    -- 2) Ищем ScreenGui Rayfield/RapyScript в CG и PlayerGui
+    local foundGui = nil
+    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
+        if c then
+            for _, g in ipairs(c:GetChildren()) do
+                if g:IsA("ScreenGui") then
+                    local n = g.Name:lower()
+                    if n:find("rayfield") or n:find("rapyscript") then
+                        foundGui = g
+                        break
+                    end
+                end
+            end
+        end
+        if foundGui then break end
+    end
+
+    if foundGui then
+        local mainFrame = nil
+        for _, d in ipairs(foundGui:GetDescendants()) do
+            if d:IsA("Frame") and d.Size.X.Offset > 150 and d.Size.Y.Offset > 150 then
+                mainFrame = d
+                break
+            end
+        end
+        if mainFrame then
+            mainFrame.Visible = not mainFrame.Visible
+        else
+            foundGui.Enabled = not foundGui.Enabled
+        end
         return
     end
 
+    -- 3) Fallback: жмём скрытую кнопку Show Rayfield
     for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
         if c then
             for _, o in ipairs(c:GetDescendants()) do
