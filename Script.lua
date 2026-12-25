@@ -1,16 +1,15 @@
--- RapyScript v9.2 | BABFT FULL | TG: @mctirs_fnaf
-local V = "9.2"
+-- RapyScript v7.8 | BABFT FULL | TG: @mctirs_fnaf
+local V = "7.8"
 
 local RS = nil
 do
     local urls = {
         "https://raw.githubusercontent.com/SiriusSoftwareLtd/Rayfield/main/source.lua",
         "https://sirius.menu/rayfield",
-        "https://raw.githubusercontent.com/rayscripts/Rayfield/main/source.lua",
     }
     for _, url in ipairs(urls) do
         local ok, res = pcall(function() return loadstring(game:HttpGet(url))() end)
-        if ok and res then RS = res; getgenv().RS = res; _G.RS = res; break end
+        if ok and res then RS = res; break end
     end
 end
 if not RS then
@@ -78,7 +77,7 @@ local afkDestinations = {
     CFrame.new(-54.331871, -345.398346, 9488.60645, -0.98221302, 0, 0.187770084, 0, 1, 0, -0.187770084, 0, -0.98221302),
 }
 
--- ===== HUD ПО ЦЕНТРУ СВЕРХУ =====
+-- ===== BEAUTIFUL HUD =====
 local hudGui = Instance.new("ScreenGui")
 hudGui.Name = "RapyHUD"
 hudGui.ResetOnSpawn = false
@@ -89,7 +88,7 @@ local pill = Instance.new("Frame")
 pill.Name = "TopPill"
 pill.Size = UDim2.new(0, 0, 0, 34)
 pill.AutomaticSize = Enum.AutomaticSize.X
-pill.Position = UDim2.new(0.5, 0, 0, 12)
+pill.Position = UDim2.new(0.5, 0, 0, 14)
 pill.AnchorPoint = Vector2.new(0.5, 0)
 pill.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
 pill.BackgroundTransparency = 0.25
@@ -170,12 +169,13 @@ local _, fpsIcon, fpsIconLbl, hudFPS = makeHudItem(1, Color3.fromRGB(120, 90, 25
 fpsIconLbl.Text = "F"
 local _, pingIcon, pingIconLbl, hudPing = makeHudItem(2, Color3.fromRGB(255, 90, 120), Color3.fromRGB(235, 235, 245), "0 ms")
 pingIconLbl.Text = "P"
-local _, timeIcon, timeIconLbl, hudClock = makeHudItem(3, Color3.fromRGB(255, 150, 80), Color3.fromRGB(235, 235, 245), "00:00")
+local _, timeIcon, timeIconLbl, hudClock = makeHudItem(3, Color3.fromRGB(255, 150, 80), Color3.fromRGB(235, 235, 245), "00:00:00")
 timeIconLbl.Text = "T"
 
+-- ===== TPS PILL =====
 local tpsPill = Instance.new("Frame")
 tpsPill.Name = "TpsPill"
-tpsPill.Size = UDim2.new(0, 100, 0, 28)
+tpsPill.Size = UDim2.new(0, 100, 0, 26)
 tpsPill.Position = UDim2.new(0.5, 0, 0, 52)
 tpsPill.AnchorPoint = Vector2.new(0.5, 0)
 tpsPill.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
@@ -183,7 +183,7 @@ tpsPill.BackgroundTransparency = 0.25
 tpsPill.BorderSizePixel = 0
 tpsPill.Parent = hudGui
 local tpsCorner = Instance.new("UICorner")
-tpsCorner.CornerRadius = UDim.new(0, 14)
+tpsCorner.CornerRadius = UDim.new(0, 13)
 tpsCorner.Parent = tpsPill
 local tpsStroke = Instance.new("UIStroke")
 tpsStroke.Color = Color3.fromRGB(60, 60, 70)
@@ -221,11 +221,11 @@ tpsText.Font = Enum.Font.GothamMedium
 tpsText.TextXAlignment = Enum.TextXAlignment.Left
 tpsText.Parent = tpsPill
 
--- ===== ПЕРЕМЕННЫЕ HUD =====
 local hudFpsCount, hudFpsTimer = 0, tick()
 local hudPingVal = 0
+local hudStartTime = tick()
 
--- ===== SKELETON =====
+-- ===== SKELETON BONES =====
 local skelBones = {
     {"Head", "UpperTorso"}, {"UpperTorso", "LowerTorso"},
     {"UpperTorso", "LeftUpperArm"}, {"LeftUpperArm", "LeftLowerArm"},
@@ -242,7 +242,9 @@ local function mkSkel(p)
     local t = {}
     for i = 1, #skelBones do
         local l = Drawing.new("Line")
-        l.Thickness = 1.5; l.Color = Color3.fromRGB(0, 255, 255); l.Visible = false
+        l.Thickness = 1.5
+        l.Color = Color3.fromRGB(0, 255, 255)
+        l.Visible = false
         t[i] = l
     end
     skelLines[p] = t
@@ -255,7 +257,9 @@ local function rmSkel(p)
 end
 local function renderSkeleton()
     if not S.Skeleton then
-        for p, lines in pairs(skelLines) do for _, l in ipairs(lines) do l.Visible = false end end
+        for p, lines in pairs(skelLines) do
+            for _, l in ipairs(lines) do l.Visible = false end
+        end
         return
     end
     local cam = workspace.CurrentCamera
@@ -264,38 +268,58 @@ local function renderSkeleton()
         if ch then
             local parts = {}
             for _, b in ipairs(skelBones) do
-                local a = ch:FindFirstChild(b[1]); local c = ch:FindFirstChild(b[2])
-                if a and c and a:IsA("BasePart") and c:IsA("BasePart") then parts[b] = {a.Position, c.Position} end
+                local a = ch:FindFirstChild(b[1])
+                local c = ch:FindFirstChild(b[2])
+                if a and c and a:IsA("BasePart") and c:IsA("BasePart") then
+                    parts[b] = {a.Position, c.Position}
+                end
             end
             for i, b in ipairs(skelBones) do
-                local l = lines[i]; local seg = parts[b]
+                local l = lines[i]
+                local seg = parts[b]
                 if seg then
                     local ap, aOn = cam:WorldToViewportPoint(seg[1])
                     local cp, cOn = cam:WorldToViewportPoint(seg[2])
-                    if aOn and cOn then l.From = Vector2.new(ap.X, ap.Y); l.To = Vector2.new(cp.X, cp.Y); l.Visible = true else l.Visible = false end
-                else l.Visible = false end
+                    if aOn and cOn then
+                        l.From = Vector2.new(ap.X, ap.Y)
+                        l.To = Vector2.new(cp.X, cp.Y)
+                        l.Visible = true
+                    else
+                        l.Visible = false
+                    end
+                else
+                    l.Visible = false
+                end
             end
-        else for _, l in ipairs(lines) do l.Visible = false end end
+        else
+            for _, l in ipairs(lines) do l.Visible = false end
+        end
     end
 end
 
--- ===== UTILS =====
+-- ===== CLICK / INPUT UTILS =====
 local function realClick(btn)
     if not btn or not btn.Parent then return false end
-    local pos = btn.AbsolutePosition; local size = btn.AbsoluteSize
-    local x = pos.X + size.X / 2; local y = pos.Y + size.Y / 2
-    return pcall(function()
+    local pos = btn.AbsolutePosition
+    local size = btn.AbsoluteSize
+    local x = pos.X + size.X / 2
+    local y = pos.Y + size.Y / 2
+    local ok = pcall(function()
         VIM:SendMouseButtonEvent(x, y, 0, true, game, 0)
         task.wait(0.05)
         VIM:SendMouseButtonEvent(x, y, 0, false, game, 0)
     end)
+    return ok
 end
 
 local function setTextBox(box, text)
     if not box then return false end
     local ok = pcall(function() box.Text = tostring(text) end)
-    realClick(box); task.wait(0.1)
-    if firesignal then pcall(function() firesignal(box.FocusLost, true) end) end
+    realClick(box)
+    task.wait(0.1)
+    if firesignal then
+        pcall(function() firesignal(box.FocusLost, true) end)
+    end
     task.wait(0.1)
     return ok
 end
@@ -330,7 +354,7 @@ local function clickButton(btn)
     return pcall(function() btn.MouseButton1Click:Fire() end)
 end
 
--- ===== PINE =====
+-- ===== PINE TREE GUI =====
 local pineGui = nil
 local function findPineGui()
     if pineGui and pineGui.Parent then return pineGui end
@@ -341,16 +365,21 @@ local function findPineGui()
                     for _, d in ipairs(g:GetDescendants()) do
                         if d:IsA("TextButton") or d:IsA("TextLabel") then
                             local ok, txt = pcall(function() return d.Text end)
-                            if ok and type(txt)=="string" and txt:lower():find("buy pine trees") then pineGui = g; return g end
+                            if ok and type(txt)=="string" and txt:lower():find("buy pine trees") then
+                                pineGui = g; return g
+                            end
                         end
                     end
                     local n = g.Name:lower()
-                    if n == "pine tree" or n:find("pine") or n:find("tree") or n:find("guard") then pineGui = g; return g end
+                    if n == "pine tree" or n:find("pine") or n:find("tree") or n:find("guard") then
+                        pineGui = g; return g
+                    end
                 end
             end
         end
     end
 end
+
 local function hidePineWindowOnly(gui)
     if not gui then return end
     local closeBtn = nil
@@ -365,21 +394,28 @@ local function hidePineWindowOnly(gui)
             local isParent = false
             if closeBtn then
                 local p = closeBtn.Parent
-                while p and p ~= gui do if p == d then isParent = true; break end; p = p.Parent end
+                while p and p ~= gui do
+                    if p == d then isParent = true; break end
+                    p = p.Parent
+                end
             end
             if not isParent then pcall(function() d.Visible = false end) end
         end
     end
 end
+
 local function showPineWindow(gui)
     if not gui then return end
     gui.Enabled = true
     for _, d in ipairs(gui:GetDescendants()) do pcall(function() d.Visible = true end) end
 end
+
 local function makePineDraggable(gui)
     if not gui then return end
     local btn = nil
-    for _, d in ipairs(gui:GetDescendants()) do if d:IsA("ImageButton") or d:IsA("TextButton") then btn = d; break end end
+    for _, d in ipairs(gui:GetDescendants()) do
+        if d:IsA("ImageButton") or d:IsA("TextButton") then btn = d; break end
+    end
     if not btn then return end
     btn.Active = true
     local dragging, dragInput, dragStart, startPos = false, nil, nil, nil
@@ -431,6 +467,7 @@ setAuto(S.AutoRun)
 
 local function HRP() local c = LP.Character; return c and c:FindFirstChild("HumanoidRootPart") end
 local function HUM() local c = LP.Character; return c and c:FindFirstChildOfClass("Humanoid") end
+
 local function isOurs(n) return n and (n=="RapyScript" or n=="Rayfield" or n:find("Rapy")~=nil or n:find("Rayfield")~=nil) end
 
 local function findShop()
@@ -481,10 +518,11 @@ local function unload()
     C = {}
     for _, list in pairs({espO, chD, btD}) do for _, d in pairs(list) do for _, o in pairs(d) do pcall(function() o:Remove() end) end end end
     espO, chD, btD = {}, {}, {}
-    for p, lines in pairs(skelLines) do for _, l in ipairs(lines) do pcall(function() l:Remove() end) end end
+    for p, lines in pairs(skelLines) do
+        for _, l in ipairs(lines) do pcall(function() l:Remove() end) end
+    end
     skelLines = {}
     pcall(function() if hudGui then hudGui:Destroy() end end)
-    if rBtnGui then pcall(function() rBtnGui:Destroy() end) end
     for _, o in ipairs(CG:GetChildren()) do
         if o.Name~="Rayfield" and o.Name~="RapyScript" and isOurs(o.Name) then pcall(function() o:Destroy() end) end
     end
@@ -541,25 +579,49 @@ local function refGold() local g = readGold(); if g then S.Gold = g end end
 
 local W = RS:CreateWindow({ Name = "RapyScript", LoadingTitle = "RapyScript", LoadingSubtitle = "v"..V.." | TG: @mctirs_fnaf", KeySystem = false })
 
--- ===== СКРЫВАЕМ СТАРУЮ КНОПКУ "Show Rayfield" =====
-local function hideOldRapyBtn()
+-- ===== RAYFIELD BUTTON FIX + SHOW BELOW TPS =====
+local function fixRayfieldButton()
     for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
         if c then
             for _, o in ipairs(c:GetDescendants()) do
-                if o:IsA("TextButton") or o:IsA("ImageButton") or o:IsA("TextLabel") then
+                if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
                     local ok, t = pcall(function() return o.Text end)
                     if ok and type(t) == "string" then
-                        local tl = t:lower()
-                        if tl:find("show rayfield") or tl:find("hide rayfield")
-                        or tl:find("открыть rapyscript") or tl:find("скрыть rapyscript")
-                        or tl:find("показать rapyscript") or tl:find("rapyscript keybind") then
-                            o.Visible = false
-                            o.TextTransparency = 1
-                            o.BackgroundTransparency = 1
+                        if t == "Rayfield Keybind" then o.Text = "RapyScript Keybind"
+                        elseif t == "Show Rayfield" then o.Text = "Открыть RapyScript"
+                        elseif t == "Hide Rayfield" then o.Text = "Скрыть RapyScript"
+                        elseif t == "Show RapyScript" then o.Text = "Открыть RapyScript"
+                        elseif t == "Hide RapyScript" then o.Text = "Скрыть RapyScript"
+                        elseif t:find("Rayfield") then o.Text = t:gsub("Rayfield", "RapyScript")
+                        elseif t:lower() == "button" then o.Visible = false; o.TextTransparency = 1 end
+                    end
+                end
+            end
+
+            for _, o in ipairs(c:GetDescendants()) do
+                if o:IsA("TextButton") or o:IsA("ImageButton") then
+                    local ok, t = pcall(function() return o.Text end)
+                    if ok and type(t) == "string" and (t == "Открыть RapyScript" or t == "Скрыть RapyScript" or t == "RapyScript Keybind") then
+                        local target = o
+                        local p = o.Parent
+                        if p and p:IsA("Frame") then
+                            local sz = p.Size
+                            if sz.X.Offset <= 260 and sz.Y.Offset <= 80 then
+                                target = p
+                            end
+                        end
+                        for _, d in ipairs(target:GetDescendants()) do
+                            if d:IsA("UIListLayout") then pcall(function() d.Enabled = false end) end
+                        end
+                        pcall(function()
+                            target.AnchorPoint = Vector2.new(0.5, 0)
+                            target.Position = UDim2.new(0.5, 0, 0, 96)
+                            target.AutomaticSize = Enum.AutomaticSize.None
+                        end)
+                        if target ~= o then
                             pcall(function()
-                                if o.Parent and o.Parent:IsA("GuiObject") then
-                                    o.Parent.Visible = false
-                                end
+                                o.AnchorPoint = Vector2.new(0.5, 0)
+                                o.Position = UDim2.new(0.5, 0, 0, 0)
                             end)
                         end
                     end
@@ -570,233 +632,19 @@ local function hideOldRapyBtn()
 end
 
 task.spawn(function()
-    while not UNLOADED do
-        task.wait(0.3)
-        pcall(hideOldRapyBtn)
+    for _ = 1, 120 do
+        task.wait(0.5); if UNLOADED then break end
+        pcall(fixRayfieldButton)
     end
 end)
 
--- ===== КНОПКА "R" В TOPBAR (ПЕРЕХВАТ ЧЕРЕЗ UIS + ЛОГ) =====
-local rBtnGui = Instance.new("ScreenGui")
-rBtnGui.Name = "RapyRButton"
-rBtnGui.ResetOnSpawn = false
-rBtnGui.IgnoreGuiInset = true
-rBtnGui.DisplayOrder = 99999
-rBtnGui.Parent = CG
-
-local rBtn = Instance.new("TextButton")
-rBtn.Name = "RapyRBtn"
-rBtn.Size = UDim2.new(0, 34, 0, 34)
-rBtn.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
-rBtn.BackgroundTransparency = 0.05
-rBtn.BorderSizePixel = 0
-rBtn.Text = "R"
-rBtn.TextColor3 = Color3.fromRGB(255, 215, 0)
-rBtn.TextSize = 18
-rBtn.Font = Enum.Font.GothamBold
-rBtn.AutoButtonColor = true
-rBtn.Active = true
-rBtn.Position = UDim2.new(0, 166, 0, 10)
-rBtn.Parent = rBtnGui
-
-local rCorner = Instance.new("UICorner")
-rCorner.CornerRadius = UDim.new(1, 0)
-rCorner.Parent = rBtn
-
-local rStroke = Instance.new("UIStroke")
-rStroke.Color = Color3.fromRGB(255, 215, 0)
-rStroke.Thickness = 1.5
-rStroke.Transparency = 0.35
-rStroke.Parent = rBtn
-
-pcall(function()
-    local p = rBtn.Parent
-    while p and p:IsA("GuiObject") do p.Active = true; p = p.Parent end
-end)
-
--- ===== ПОИСК ИМЕННО ОКНА RAYFIELD (ИСКЛЮЧАЯ НАШИ GUI) =====
-local function getAllRayfieldGuis()
-    local list = {}
-    local exclude = {RapyHUD = true, RapyRButton = true, RapyErrorLog = true, RapyDiag = true}
-    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
-        if c then
-            for _, g in ipairs(c:GetChildren()) do
-                if g:IsA("ScreenGui") and not exclude[g.Name] then
-                    -- ищем внутри признаки окна Rayfield: текст "RapyScript" или вкладки "Фарм/Магазин"
-                    local isRayfield = false
-                    for _, d in ipairs(g:GetDescendants()) do
-                        if d:IsA("TextLabel") or d:IsA("TextButton") then
-                            local ok, t = pcall(function() return d.Text end)
-                            if ok and type(t) == "string" then
-                                local tl = t:lower()
-                                if tl:find("rapyscript") or tl:find("фарм") or tl:find("магазин") or tl:find("телепорты") or tl:find("визуал") then
-                                    isRayfield = true
-                                    break
-                                end
-                            end
-                        end
-                    end
-                    if isRayfield then
-                        table.insert(list, g)
-                    end
-                end
-            end
-        end
-    end
-    return list
-end
-
-local function forceToggleRayfield()
-    print("[RapyR] === Клик ===")
-    print("[RapyR] RS=" .. tostring(RS) .. " type=" .. type(RS))
-
-    -- 1) Пробуем API Rayfield (разные методы)
-    if RS then
-        for _, m in ipairs({"Toggle", "Open", "Show", "SetOpen", "Close"}) do
-            if type(RS[m]) == "function" then
-                print("[RapyR] Зову RS:" .. m .. "()")
-                local ok, err = pcall(function() RS[m](RS) end)
-                print("[RapyR] " .. m .. " ok=" .. tostring(ok) .. " err=" .. tostring(err))
-                if ok then return end
-            end
-        end
-        print("[RapyR] API методов нет, ищу окно вручную")
-    else
-        print("[RapyR] RS == nil!")
-    end
-
-    -- 2) Ищем окно Rayfield
-    local guis = getAllRayfieldGuis()
-    print("[RapyR] GUI Rayfield найдено: " .. tostring(#guis))
-    if #guis > 0 then
-        for _, g in ipairs(guis) do
-            print("[RapyR] GUI: " .. g.Name .. " Enabled=" .. tostring(g.Enabled))
-
-            -- Ищем главный Frame окна (самый большой)
-            local mainFrame = nil
-            local bestArea = 0
-            for _, d in ipairs(g:GetDescendants()) do
-                if d:IsA("Frame") and d.Visible ~= nil then
-                    local area = d.Size.X.Offset * d.Size.Y.Offset
-                    if area > bestArea and area > 10000 then
-                        bestArea = area
-                        mainFrame = d
-                    end
-                end
-            end
-
-            if mainFrame then
-                mainFrame.Visible = not mainFrame.Visible
-                print("[RapyR] Переключён главный Frame: " .. tostring(mainFrame.Visible) .. " в " .. g.Name)
-            else
-                print("[RapyR] Главный Frame не найден в " .. g.Name .. " — пробую Enabled")
-                g.Enabled = not g.Enabled
-                print("[RapyR] Enabled=" .. tostring(g.Enabled) .. " в " .. g.Name)
-            end
-        end
-        return
-    end
-
-    -- 3) Fallback: ищем кнопку Show Rayfield
-    print("[RapyR] GUI нет, ищу кнопку Show Rayfield...")
-    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
-        if c then
-            for _, o in ipairs(c:GetDescendants()) do
-                if o:IsA("TextButton") or o:IsA("ImageButton") then
-                    local ok2, t = pcall(function() return o.Text end)
-                    if ok2 and type(t) == "string" then
-                        local tl = t:lower()
-                        if tl:find("show rayfield") or tl:find("hide rayfield")
-                        or tl:find("открыть rapyscript") or tl:find("скрыть rapyscript") then
-                            print("[RapyR] Жму: " .. t)
-                            o.Visible = true
-                            if o.Parent and o.Parent:IsA("GuiObject") then o.Parent.Visible = true end
-                            clickButton(o)
-                            task.wait(0.1)
-                            return
-                        end
-                    end
-                end
-            end
-        end
-    end
-
-    print("[RapyR] Ничего не найдено!")
-end
-
-    local guis = getAllRayfieldGuis()
-    print("[RapyR] GUI найдено: " .. tostring(#guis))
-    if #guis > 0 then
-        for _, g in ipairs(guis) do
-            print("[RapyR] GUI: " .. g.Name .. " Enabled=" .. tostring(g.Enabled))
-            local mainFrame = nil
-            for _, d in ipairs(g:GetDescendants()) do
-                if d:IsA("Frame") and d.Size.X.Offset > 150 and d.Size.Y.Offset > 150 then
-                    mainFrame = d; break
-                end
-            end
-            if mainFrame then
-                mainFrame.Visible = not mainFrame.Visible
-                print("[RapyR] Frame=" .. tostring(mainFrame.Visible) .. " в " .. g.Name)
-            else
-                g.Enabled = not g.Enabled
-                print("[RapyR] Enabled=" .. tostring(g.Enabled) .. " в " .. g.Name)
-            end
-        end
-        return
-    end
-
-    print("[RapyR] GUI нет, ищу Show Rayfield...")
-    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
-        if c then
-            for _, o in ipairs(c:GetDescendants()) do
-                if o:IsA("TextButton") or o:IsA("ImageButton") then
-                    local ok2, t = pcall(function() return o.Text end)
-                    if ok2 and type(t) == "string" then
-                        local tl = t:lower()
-                        if tl:find("show rayfield") or tl:find("hide rayfield")
-                        or tl:find("открыть rapyscript") or tl:find("скрыть rapyscript") then
-                            print("[RapyR] Жму: " .. t)
-                            o.Visible = true
-                            if o.Parent and o.Parent:IsA("GuiObject") then o.Parent.Visible = true end
-                            clickButton(o)
-                            task.wait(0.1)
-                            return
-                        end
-                    end
-                end
-            end
-        end
-    end
-
-    print("[RapyR] Ничего не найдено!")
-end
-
-local function isPointInBtn(pos)
-    local ap = rBtn.AbsolutePosition
-    local as = rBtn.AbsoluteSize
-    return pos.X >= ap.X and pos.X <= ap.X + as.X and pos.Y >= ap.Y and pos.Y <= ap.Y + as.Y
-end
-
-local lastClick = 0
-U.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
-        if isPointInBtn(input.Position) then
-            if tick() - lastClick > 0.3 then
-                lastClick = tick()
-                forceToggleRayfield()
-            end
-        end
-    end
-end)
-
--- 1. FARM
+-- 1. FARM (AFK)
 local FT = W:CreateTab("Фарм", 4483362458)
 local fSt, fCnt = FT:CreateLabel("Статус: выкл"), FT:CreateLabel("Забегов: 0")
 
 local function afkMoveTo(targetCFrame, setGravity)
-    local char = LP.Character; local root = char and char:FindFirstChild("HumanoidRootPart")
+    local char = LP.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
     if not root then return end
     local distance = (root.Position - targetCFrame.Position).Magnitude
     local duration = distance / afkSpeed
@@ -806,7 +654,9 @@ local function afkMoveTo(targetCFrame, setGravity)
     local reached = false
     afkTween.Completed:Connect(function() reached = true end)
     if setGravity then workspace.Gravity = afkGravityNormal else workspace.Gravity = 0 end
-    while not reached and afkRunning and not UNLOADED do R.Heartbeat:Wait() end
+    while not reached and afkRunning and not UNLOADED do
+        R.Heartbeat:Wait()
+    end
 end
 
 local function afkLoop()
@@ -818,12 +668,16 @@ local function afkLoop()
             if not afkRunning or UNLOADED then return end
             afkMoveTo(cf, i == #afkDestinations)
         end
-        if afkRunning and not UNLOADED then LP.CharacterAdded:Wait(); task.wait(1) end
+        if afkRunning and not UNLOADED then
+            LP.CharacterAdded:Wait()
+            task.wait(1)
+        end
     end
 end
 
 local function afkSetState(v)
-    S.Farm = v; afkRunning = v
+    S.Farm = v
+    afkRunning = v
     if v then
         if afkThread then task.cancel(afkThread) end
         fSt:Set("AFK фарм работает...")
@@ -836,7 +690,9 @@ local function afkSetState(v)
     end
 end
 
-UI.Farm = FT:CreateToggle({Name="Автофарм (AFK)", CurrentValue=false, Callback=function(v) afkSetState(v) end})
+UI.Farm = FT:CreateToggle({Name="Автофарм (AFK)", CurrentValue=false, Callback=function(v)
+    afkSetState(v)
+end})
 FT:CreateSlider({Name="Задержка стадий", Range={0.1,1}, Increment=0.05, Suffix="с", CurrentValue=0.25, Callback=function(v) S.StageDelay=v end})
 FT:CreateSlider({Name="Задержка сундука", Range={0.5,3}, Increment=0.1, Suffix="с", CurrentValue=1, Callback=function(v) S.ChestDelay=v end})
 FT:CreateSlider({Name="Ожидание смерти", Range={1,5}, Increment=0.5, Suffix="с", CurrentValue=2, Callback=function(v) S.WaitDeath=v end})
@@ -964,8 +820,11 @@ local function buyViaRemote(qty)
     local ev = workspace:FindFirstChild("ItemBoughtFromShop")
     if not ev then return false end
     pcall(function()
-        if ev:IsA("RemoteEvent") then ev:FireServer("PineTree", qty)
-        elseif ev:IsA("RemoteFunction") then ev:InvokeServer("PineTree", qty) end
+        if ev:IsA("RemoteEvent") then
+            ev:FireServer("PineTree", qty)
+        elseif ev:IsA("RemoteFunction") then
+            ev:InvokeServer("PineTree", qty)
+        end
     end)
     return true
 end
@@ -977,11 +836,16 @@ ST:CreateButton({Name="Купить ёлки", Callback=function()
     if S.Gold>0 and S.Gold<need then RS:Notify({Title="RapyScript", Content=string.format("НЕ хватает ❌ (%d/%d)", S.Gold, need), Duration=4}); return end
     if not refreshShopRefs() then
         if buyViaRemote(S.Qty) then
-            RS:Notify({Title="RapyScript", Content=string.format("Куплено через Remote: %d × %d = %d %s", S.Qty, PRICE, need, G), Duration=3}); return
+            RS:Notify({Title="RapyScript", Content=string.format("Куплено через Remote: %d × %d = %d %s", S.Qty, PRICE, need, G), Duration=3})
+            return
         end
-        RS:Notify({Title="RapyScript", Content="Магазин не готов (ни GUI, ни Remote)", Duration=3}); return
+        RS:Notify({Title="RapyScript", Content="Магазин не готов (ни GUI, ни Remote)", Duration=3})
+        return
     end
-    setTextBox(shopBox, S.Qty); task.wait(0.15); clickButton(shopBtn); task.wait(0.2)
+    setTextBox(shopBox, S.Qty)
+    task.wait(0.15)
+    clickButton(shopBtn)
+    task.wait(0.2)
     RS:Notify({Title="RapyScript", Content=string.format("Куплено %d × %d = %d %s", S.Qty, PRICE, need, G), Duration=3})
 end})
 ST:CreateButton({Name="Тест: инфо о магазине", Callback=function()
@@ -993,8 +857,11 @@ ST:CreateButton({Name="Тест: инфо о магазине", Callback=functio
 end})
 ST:CreateButton({Name="Купить через Remote (ItemBoughtFromShop)", Callback=function()
     if qtyIn and qtyIn.Text then local n=tonumber(qtyIn.Text); if n and n>=1 then S.Qty=math.floor(n) end end
-    if buyViaRemote(S.Qty) then RS:Notify({Title="RapyScript", Content="Remote вызван: PineTree × "..S.Qty, Duration=3})
-    else RS:Notify({Title="RapyScript", Content="Remote ItemBoughtFromShop не найден", Duration=3}) end
+    if buyViaRemote(S.Qty) then
+        RS:Notify({Title="RapyScript", Content="Remote вызван: PineTree × "..S.Qty, Duration=3})
+    else
+        RS:Notify({Title="RapyScript", Content="Remote ItemBoughtFromShop не найден", Duration=3})
+    end
 end})
 ST:CreateDivider(); ST:CreateSection("Авто-покупка предметов")
 ST:CreateToggle({Name="Авто-покупка вкл", CurrentValue=false, Callback=function(v) S.AutoBuy=v end})
@@ -1087,27 +954,48 @@ local function tpName(l, ns) for _,d in ipairs(workspace:GetDescendants()) do if
 TT:CreateButton({Name="Waterfall", Callback=function() tpName("Waterfall",{"waterfall","secret","hidden"}) end})
 TT:CreateButton({Name="Crystal Cave", Callback=function() tpName("Crystal Cave",{"crystal","cave","portal"}) end})
 
--- 4.5 BUILDING
+-- 4.5 BUILDING (SoPeRa AutoB)
 local BDT = W:CreateTab("Стройка", 4483362458)
 local SOPERA_URL = "https://raw.githubusercontent.com/Pedrinosop/Babft/refs/heads/main/AutoB"
 local soperaLoaded = false
+
 local function unloadSoPeRa()
     for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
-        if c then local g = c:FindFirstChild("SPRB_Loader"); if g then pcall(function() g:Destroy() end) end end
+        if c then
+            local g = c:FindFirstChild("SPRB_Loader")
+            if g then pcall(function() g:Destroy() end) end
+        end
     end
     soperaLoaded = false
 end
+
 local function loadSoPeRa()
     unloadSoPeRa()
-    pcall(function() loadstring(game:HttpGet(SOPERA_URL))(); soperaLoaded = true end)
+    pcall(function()
+        loadstring(game:HttpGet(SOPERA_URL))()
+        soperaLoaded = true
+    end)
 end
-task.spawn(function() task.wait(1); unloadSoPeRa() end)
+
+task.spawn(function()
+    task.wait(1)
+    unloadSoPeRa()
+end)
+
 BDT:CreateLabel("SoPeRa AutoB — автобилд (V6.0 BETA / V5 STABLE)")
-BDT:CreateButton({Name="Запустить SoPeRa", Callback=function() loadSoPeRa(); RS:Notify({Title="RapyScript", Content="SoPeRa AutoB запущен", Duration=2}) end})
-BDT:CreateButton({Name="Остановить SoPeRa", Callback=function() unloadSoPeRa(); RS:Notify({Title="RapyScript", Content="SoPeRa AutoB остановлен", Duration=2}) end})
+BDT:CreateButton({Name="Запустить SoPeRa", Callback=function()
+    loadSoPeRa()
+    RS:Notify({Title="RapyScript", Content="SoPeRa AutoB запущен", Duration=2})
+end})
+BDT:CreateButton({Name="Остановить SoPeRa", Callback=function()
+    unloadSoPeRa()
+    RS:Notify({Title="RapyScript", Content="SoPeRa AutoB остановлен", Duration=2})
+end})
 BDT:CreateButton({Name="Статус SoPeRa", Callback=function()
     local ok = false
-    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do if c and c:FindFirstChild("SPRB_Loader") then ok = true; break end end
+    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
+        if c and c:FindFirstChild("SPRB_Loader") then ok = true; break end
+    end
     RS:Notify({Title="RapyScript", Content = ok and "SoPeRa: загружен ✅" or "SoPeRa: не загружен ❌", Duration=3})
 end})
 
@@ -1236,9 +1124,16 @@ local function fGold(a, nick)
     S.Gold = a
     RS:Notify({Title="RapyScript", Content=("Голда %s = %d"):format(target.Name, a), Duration=3})
 end
-GT:CreateInput({Name="Ник игрока (пусто = ты)", PlaceholderText="nick", RemoveTextAfterFocusLost=false, Callback=function(t) S.GoldNick = (t ~= "" and t or nil) end})
-GT:CreateInput({Name="Сколько голды выдать", PlaceholderText="999999", RemoveTextAfterFocusLost=false, Callback=function(t) local n = tonumber(t); if n then S.GoldVal = math.floor(n) end end})
-GT:CreateButton({Name="Выдать голду", Callback=function() fGold(S.GoldVal or 100000, S.GoldNick) end})
+
+GT:CreateInput({Name="Ник игрока (пусто = ты)", PlaceholderText="nick", RemoveTextAfterFocusLost=false, Callback=function(t)
+    S.GoldNick = (t ~= "" and t or nil)
+end})
+GT:CreateInput({Name="Сколько голды выдать", PlaceholderText="999999", RemoveTextAfterFocusLost=false, Callback=function(t)
+    local n = tonumber(t); if n then S.GoldVal = math.floor(n) end
+end})
+GT:CreateButton({Name="Выдать голду", Callback=function()
+    fGold(S.GoldVal or 100000, S.GoldNick)
+end})
 GT:CreateButton({Name="Фейк +100000 G (себе)", Callback=function()
     local data = LP:FindFirstChild("data") or LP:FindFirstChild("Data") or LP:FindFirstChild("stats") or LP:FindFirstChild("Stats")
     if not data then RS:Notify({Title="RapyScript", Content="data не найден", Duration=2}); return end
@@ -1289,6 +1184,7 @@ SetT:CreateToggle({Name="Anti-Void", CurrentValue=true, Callback=function(v) S.A
 SetT:CreateToggle({Name="Автозапуск (после ТП)", CurrentValue=getgenv().RapyAutoRun, Callback=function(v) setAuto(v) end})
 SetT:CreateToggle({Name="Auto-Rejoin (при дисконнекте)", CurrentValue=false, Callback=function(v) S.AutoRejoin=v end})
 SetT:CreateButton({Name="Rejoin сейчас", Callback=function() pcall(function() TP:Teleport(537413528, LP) end) end})
+
 SetT:CreateButton({Name="Скрыть Pine Tree", Callback=function()
     local g = findPineGui()
     if g then hidePineWindowOnly(g); S.HidePine = true; getgenv().RapyHidePine = true; RS:Notify({Title="RapyScript", Content="Pine Tree скрыт", Duration=2})
@@ -1496,40 +1392,32 @@ trk(R.RenderStepped:Connect(function()
         end
         for p,d in pairs(btD) do if not seen[p] then d.Text.Visible=false; if not p.Parent then d.Text:Remove(); btD[p]=nil end end end
     else for _,d in pairs(btD) do d.Text.Visible=false end end
-
-    -- HUD UPDATE (БЕЗОПАСНЫЙ, ВРЕМЯ С УСТРОЙСТВА)
+    -- HUD update
     if S.HUD then
         hudGui.Enabled = true
-        hudFpsCount = (tonumber(hudFpsCount) or 0) + 1
+        hudFpsCount = hudFpsCount + 1
         local now = tick()
-        if now - (tonumber(hudFpsTimer) or now) >= 0.5 then
-            local fps = 0
-            if hudFpsTimer and hudFpsTimer > 0 then fps = hudFpsCount / (now - hudFpsTimer) end
+        if now - hudFpsTimer >= 0.5 then
+            local fps = hudFpsCount / (now - hudFpsTimer)
             hudFpsCount = 0; hudFpsTimer = now
-            hudFPS.Text = string.format("%d FPS", math.floor(tonumber(fps) or 0))
-
-            local ping = 0
+            hudFPS.Text = string.format("%d FPS", math.floor(fps))
             pcall(function()
                 local stats = game:GetService("Stats")
-                local net = stats:FindFirstChild("Network")
-                local p = net and net:FindFirstChild("Ping")
-                if p and tonumber(p.Value) then ping = math.floor(p.Value) end
+                local p = stats:FindFirstChild("Network") and stats.Network:FindFirstChild("Ping")
+                if p then hudPingVal = math.floor(p.Value) end
             end)
-            hudPingVal = tonumber(ping) or 0
             hudPing.Text = string.format("%d ms", hudPingVal)
-
-            local dt = os.date("*t")
-            hudClock.Text = string.format("%02d:%02d", tonumber(dt.hour) or 0, tonumber(dt.minute) or 0)
-
+            local elapsed = tick() - hudStartTime
+            local hh = math.floor(elapsed / 3600)
+            local mm = math.floor((elapsed % 3600) / 60)
+            local ss = math.floor(elapsed % 60)
+            hudClock.Text = string.format("%02d:%02d:%02d", hh, mm, ss)
             local tps = 20
             pcall(function()
                 local s = game:GetService("Stats")
-                local ws = s:FindFirstChild("Workspace")
-                local hb = ws and ws:FindFirstChild("Heartbeat")
-                local val = hb and hb:FindFirstChild("value")
-                if val and tonumber(val.Value) and val.Value > 0 then tps = 1 / val.Value end
+                local item = s:FindFirstChild("Workspace") and s.Workspace:FindFirstChild("Heartbeat")
+                if item then tps = 1 / (item:FindFirstChild("value") and item.value.Value or 0.05) end
             end)
-            tps = tonumber(tps) or 20
             tpsText.Text = string.format("%.1f TPS", math.min(60, tps)):gsub("%.", ",")
         end
     else
@@ -1585,8 +1473,8 @@ end)
 
 task.spawn(function()
     while not UNLOADED do
-        task.wait(0.3)
-        pcall(hideOldRapyBtn)
+        task.wait(0.5)
+        pcall(fixRayfieldButton)
     end
 end)
 
