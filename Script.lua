@@ -1,5 +1,5 @@
--- RapyScript v8.5 | BABFT FULL | TG: @mctirs_fnaf
-local V = "8.5"
+-- RapyScript v8.6 | BABFT FULL | TG: @mctirs_fnaf
+local V = "8.6"
 
 local RS = nil
 local RayfieldLib = nil
@@ -570,21 +570,13 @@ task.spawn(function()
     end
 end)
 
--- ===== КНОПКА "R" В TOPBAR (ПОДОГНАНО ПОД ИКОНКИ ROBLOX) =====
+-- ===== КНОПКА "R" В TOPBAR (РОВНО В РЯД С ИКОНКАМИ) =====
 local rBtnGui = Instance.new("ScreenGui")
 rBtnGui.Name = "RapyRButton"
 rBtnGui.ResetOnSpawn = false
 rBtnGui.IgnoreGuiInset = false
 rBtnGui.DisplayOrder = 999
 rBtnGui.Parent = CG
-
-local function getTopInset()
-    local ok, inset = pcall(function()
-        return game:GetService("GuiService"):GetGuiInset()
-    end)
-    if ok and inset then return inset.Y end
-    return 36
-end
 
 local rBtn = Instance.new("TextButton")
 rBtn.Name = "RapyRBtn"
@@ -599,7 +591,7 @@ rBtn.Font = Enum.Font.GothamBold
 rBtn.AutoButtonColor = true
 rBtn.Active = true
 rBtn.ZIndex = 100
-rBtn.Position = UDim2.new(0, 154, 0, (getTopInset() - 34) / 2 + 4)
+rBtn.Position = UDim2.new(0, 154, 0, 4)
 rBtn.Parent = rBtnGui
 
 local rCorner = Instance.new("UICorner")
@@ -612,43 +604,46 @@ rStroke.Thickness = 1.5
 rStroke.Transparency = 0.4
 rStroke.Parent = rBtn
 
-local function fixRPos()
-    rBtn.Position = UDim2.new(0, 154, 0, (getTopInset() - 34) / 2 + 4)
-end
-fixRPos()
-U:GetPropertyChangedSignal("ViewportSize"):Connect(fixRPos)
-
+-- Открытие меню: РАБОЧИЙ способ для Rayfield
 local function openRapyMenu()
-    pcall(function()
-        if RayfieldLib then
-            if type(RayfieldLib.Toggle) == "function" then RayfieldLib:Toggle(); return true end
-            if type(RayfieldLib.SetVisible) == "function" then RayfieldLib:SetVisible(true); return true end
-            if type(RayfieldLib.Open) == "function" then RayfieldLib:Open(); return true end
-            if type(RayfieldLib.Show) == "function" then RayfieldLib:Show(); return true end
+    if RayfieldLib then
+        for _, m in ipairs({"Toggle", "SetVisible", "Open", "Show"}) do
+            if type(RayfieldLib[m]) == "function" then
+                local ok = pcall(function() RayfieldLib[m](RayfieldLib, true) end)
+                if ok then return true end
+            end
         end
-        for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
-            if c then
-                for _, o in ipairs(c:GetDescendants()) do
-                    if o:IsA("TextButton") or o:IsA("ImageButton") then
-                        local ok, t = pcall(function() return o.Text end)
-                        if ok and type(t) == "string" then
-                            local tl = t:lower()
-                            if tl:find("show rayfield") or tl:find("hide rayfield")
-                            or tl:find("открыть rapyscript") or tl:find("скрыть rapyscript")
-                            or tl:find("показать rapyscript") then
-                                o.Visible = true
-                                if o.Parent and o.Parent:IsA("GuiObject") then o.Parent.Visible = true end
-                                clickButton(o)
-                                task.wait(0.15)
-                                return true
-                            end
+    end
+    if W then
+        for _, m in ipairs({"Toggle", "SetVisible", "Open", "Show"}) do
+            if type(W[m]) == "function" then
+                local ok = pcall(function() W[m](W, true) end)
+                if ok then return true end
+            end
+        end
+    end
+    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
+        if c then
+            for _, o in ipairs(c:GetDescendants()) do
+                if o:IsA("TextButton") or o:IsA("ImageButton") then
+                    local ok, t = pcall(function() return o.Text end)
+                    if ok and type(t) == "string" then
+                        local tl = t:lower()
+                        if tl:find("show rayfield") or tl:find("hide rayfield")
+                        or tl:find("открыть rapyscript") or tl:find("скрыть rapyscript")
+                        or tl:find("показать rapyscript") then
+                            o.Visible = true
+                            if o.Parent and o.Parent:IsA("GuiObject") then o.Parent.Visible = true end
+                            clickButton(o)
+                            task.wait(0.15)
+                            return true
                         end
                     end
                 end
             end
         end
-        return false
-    end)
+    end
+    return false
 end
 
 rBtn.MouseButton1Click:Connect(function()
