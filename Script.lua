@@ -1,5 +1,5 @@
 -- RapyScript v7.2 | BABFT FULL | TG: @mctirs_fnaf
-local V = "7.2"
+local V = "7.3"
 
 local RS = nil
 do
@@ -43,7 +43,6 @@ local S = {
     HidePine=false
 }
 
--- Загрузка сохранения при старте
 pcall(function()
     if readfile and isfile and isfile("rapy_pine.txt") then
         local v = readfile("rapy_pine.txt")
@@ -583,6 +582,52 @@ end})
 local function tpName(l, ns) for _,d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") then local nm=d.Name:lower(); for _,k in ipairs(ns) do if nm:find(k) then tpCF(d.CFrame); RS:Notify({Title="RapyScript", Content="ТП: "..l, Duration=2}); return end end end end end
 TT:CreateButton({Name="Waterfall", Callback=function() tpName("Waterfall",{"waterfall","secret","hidden"}) end})
 TT:CreateButton({Name="Crystal Cave", Callback=function() tpName("Crystal Cave",{"crystal","cave","portal"}) end})
+
+-- 4.5. СТРОЙКА (SoPeRa AutoB в фоне)
+local BDT = W:CreateTab("Стройка", 4483362458)
+local SOPERA_URL = "https://raw.githubusercontent.com/Pedrinosop/Babft/refs/heads/main/AutoB"
+local soperaLoaded = false
+
+local function loadSoPeRa()
+    pcall(function()
+        loadstring(game:HttpGet(SOPERA_URL))()
+        soperaLoaded = true
+    end)
+end
+
+local function unloadSoPeRa()
+    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
+        if c then
+            local g = c:FindFirstChild("SPRB_Loader")
+            if g then pcall(function() g:Destroy() end) end
+        end
+    end
+    soperaLoaded = false
+end
+
+BDT:CreateLabel("SoPeRa AutoB — автобилд (V6.0 BETA / V5 STABLE)")
+BDT:CreateButton({Name="Запустить SoPeRa", Callback=function()
+    unloadSoPeRa()
+    loadSoPeRa()
+    RS:Notify({Title="RapyScript", Content="SoPeRa AutoB запущен", Duration=2})
+end})
+BDT:CreateButton({Name="Остановить SoPeRa", Callback=function()
+    unloadSoPeRa()
+    RS:Notify({Title="RapyScript", Content="SoPeRa AutoB остановлен", Duration=2})
+end})
+BDT:CreateButton({Name="Статус SoPeRa", Callback=function()
+    local ok = false
+    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
+        if c and c:FindFirstChild("SPRB_Loader") then ok = true; break end
+    end
+    RS:Notify({Title="RapyScript", Content = ok and "SoPeRa: загружен ✅" or "SoPeRa: не загружен ❌", Duration=3})
+end})
+
+-- Автозапуск SoPeRa в фоне при старте
+task.spawn(function()
+    task.wait(2)
+    if not UNLOADED then loadSoPeRa() end
+end)
 
 -- 5. ИГРОКИ
 local PT = W:CreateTab("Игроки", 4483362458)
