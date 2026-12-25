@@ -1,5 +1,5 @@
--- RapyScript v7.4 | BABFT FULL | TG: @mctirs_fnaf
-local V = "7.4"
+-- RapyScript v7.5 | BABFT FULL | TG: @mctirs_fnaf
+local V = "7.5"
 
 local RS = nil
 do
@@ -103,7 +103,9 @@ hudGui.Parent = CG
 local pill = Instance.new("Frame")
 pill.Name = "TopPill"
 pill.Size = UDim2.new(0, 0, 0, 34)
-pill.Position = UDim2.new(0, 14, 0, 14)
+pill.AutomaticSize = Enum.AutomaticSize.X
+pill.Position = UDim2.new(0.5, 0, 0, 14)
+pill.AnchorPoint = Vector2.new(0.5, 0)
 pill.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
 pill.BackgroundTransparency = 0.25
 pill.BorderSizePixel = 0
@@ -190,7 +192,8 @@ timeIconLbl.Text = "T"
 local tpsPill = Instance.new("Frame")
 tpsPill.Name = "TpsPill"
 tpsPill.Size = UDim2.new(0, 100, 0, 26)
-tpsPill.Position = UDim2.new(0.5, -50, 0, 52)
+tpsPill.Position = UDim2.new(0.5, 0, 0, 52)
+tpsPill.AnchorPoint = Vector2.new(0.5, 0)
 tpsPill.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
 tpsPill.BackgroundTransparency = 0.25
 tpsPill.BorderSizePixel = 0
@@ -1399,14 +1402,6 @@ trk(R.RenderStepped:Connect(function()
                 if item then tps = 1 / (item:FindFirstChild("value") and item.value.Value or 0.05) end
             end)
             tpsText.Text = string.format("%.1f TPS", math.min(60, tps)):gsub("%.", ",")
-            local items = pill:GetChildren()
-            local total = 24
-            for _, c in ipairs(items) do
-                if c:IsA("Frame") and c.Name:sub(1,4) == "Item" then
-                    total = total + c.AbsoluteSize.X + 10
-                end
-            end
-            pill.Size = UDim2.new(0, total + 6, 0, 34)
         end
     else
         hudGui.Enabled = false
