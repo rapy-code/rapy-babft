@@ -1,5 +1,5 @@
--- RapyScript v8.8 | BABFT FULL | TG: @mctirs_fnaf
-local V = "8.8"
+-- RapyScript v8.9 | BABFT FULL | TG: @mctirs_fnaf
+local V = "8.9"
 
 local RS = nil
 do
@@ -576,7 +576,7 @@ task.spawn(function()
     end
 end)
 
--- ===== КНОПКА "R" В TOPBAR (РАБОЧАЯ, УСИЛЕННАЯ) =====
+-- ===== КНОПКА "R" В TOPBAR (ЖЁСТКИЙ ФИКС + ЛОГ В КОНСОЛЬ) =====
 local rBtnGui = Instance.new("ScreenGui")
 rBtnGui.Name = "RapyRButton"
 rBtnGui.ResetOnSpawn = false
@@ -609,51 +609,57 @@ rStroke.Thickness = 1.5
 rStroke.Transparency = 0.35
 rStroke.Parent = rBtn
 
-local function toggleRayfield()
-    -- 1) API
-    local apiOk = pcall(function()
-        if RS then
-            if type(RS.Toggle) == "function" then RS:Toggle(); return true end
-            if type(RS.Open) == "function" then RS:Open(); return true end
-            if type(RS.Show) == "function" then RS:Show(); return true end
-        end
-    end)
-    if apiOk then return end
-
-    -- 2) Ищем ScreenGui Rayfield/RapyScript в CG и PlayerGui
-    local foundGui = nil
+local function getAllRayfieldGuis()
+    local list = {}
     for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
         if c then
             for _, g in ipairs(c:GetChildren()) do
                 if g:IsA("ScreenGui") then
                     local n = g.Name:lower()
-                    if n:find("rayfield") or n:find("rapyscript") then
-                        foundGui = g
-                        break
+                    if n:find("rayfield") or n:find("rapyscript") or n:find("rapy") then
+                        table.insert(list, g)
                     end
                 end
             end
         end
-        if foundGui then break end
     end
+    return list
+end
 
-    if foundGui then
-        local mainFrame = nil
-        for _, d in ipairs(foundGui:GetDescendants()) do
-            if d:IsA("Frame") and d.Size.X.Offset > 150 and d.Size.Y.Offset > 150 then
-                mainFrame = d
-                break
-            end
+local function forceToggleRayfield()
+    print("[RapyR] Клик по кнопке R")
+    warn("[RapyR] Клик по кнопке R")
+
+    local apiOk = pcall(function()
+        if RS then
+            if type(RS.Toggle) == "function" then print("[RapyR] RS:Toggle()"); RS:Toggle(); return true end
+            if type(RS.Open) == "function" then print("[RapyR] RS:Open()"); RS:Open(); return true end
+            if type(RS.Show) == "function" then print("[RapyR] RS:Show()"); RS:Show(); return true end
         end
-        if mainFrame then
-            mainFrame.Visible = not mainFrame.Visible
-        else
-            foundGui.Enabled = not foundGui.Enabled
+    end)
+    if apiOk then return end
+
+    local guis = getAllRayfieldGuis()
+    print("[RapyR] Найдено GUI Rayfield: "..#guis)
+    if #guis > 0 then
+        for _, g in ipairs(guis) do
+            local mainFrame = nil
+            for _, d in ipairs(g:GetDescendants()) do
+                if d:IsA("Frame") and d.Size.X.Offset > 150 and d.Size.Y.Offset > 150 then
+                    mainFrame = d; break
+                end
+            end
+            if mainFrame then
+                mainFrame.Visible = not mainFrame.Visible
+                print("[RapyR] Переключён Frame: "..tostring(mainFrame.Visible).." в "..g.Name)
+            else
+                g.Enabled = not g.Enabled
+                print("[RapyR] Переключён Enabled: "..tostring(g.Enabled).." в "..g.Name)
+            end
         end
         return
     end
 
-    -- 3) Fallback: жмём скрытую кнопку Show Rayfield
     for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
         if c then
             for _, o in ipairs(c:GetDescendants()) do
@@ -663,6 +669,7 @@ local function toggleRayfield()
                         local tl = t:lower()
                         if tl:find("show rayfield") or tl:find("hide rayfield")
                         or tl:find("открыть rapyscript") or tl:find("скрыть rapyscript") then
+                            print("[RapyR] Жмём скрытую кнопку: "..t)
                             o.Visible = true
                             if o.Parent and o.Parent:IsA("GuiObject") then o.Parent.Visible = true end
                             clickButton(o)
@@ -674,9 +681,12 @@ local function toggleRayfield()
             end
         end
     end
+
+    print("[RapyR] Не найдено ни GUI, ни кнопки Rayfield!")
+    warn("[RapyR] Не найдено ни GUI, ни кнопки Rayfield!")
 end
 
-rBtn.MouseButton1Click:Connect(toggleRayfield)
+rBtn.MouseButton1Click:Connect(forceToggleRayfield)
 
 -- 1. FARM
 local FT = W:CreateTab("Фарм", 4483362458)
