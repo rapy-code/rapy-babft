@@ -1,5 +1,5 @@
 -- RapyScript v7.2 | BABFT FULL | TG: @mctirs_fnaf
-local V = "7.3"
+local V = "7.2"
 
 local RS = nil
 do
@@ -99,6 +99,14 @@ local function hidePineWindowOnly(gui)
             end
             if not isParent then pcall(function() d.Visible = false end) end
         end
+    end
+end
+
+local function showPineWindow(gui)
+    if not gui then return end
+    gui.Enabled = true
+    for _, d in ipairs(gui:GetDescendants()) do
+        pcall(function() d.Visible = true end)
     end
 end
 
@@ -583,17 +591,10 @@ local function tpName(l, ns) for _,d in ipairs(workspace:GetDescendants()) do if
 TT:CreateButton({Name="Waterfall", Callback=function() tpName("Waterfall",{"waterfall","secret","hidden"}) end})
 TT:CreateButton({Name="Crystal Cave", Callback=function() tpName("Crystal Cave",{"crystal","cave","portal"}) end})
 
--- 4.5. СТРОЙКА (SoPeRa AutoB в фоне)
+-- 4.5. СТРОЙКА (SoPeRa AutoB)
 local BDT = W:CreateTab("Стройка", 4483362458)
 local SOPERA_URL = "https://raw.githubusercontent.com/Pedrinosop/Babft/refs/heads/main/AutoB"
 local soperaLoaded = false
-
-local function loadSoPeRa()
-    pcall(function()
-        loadstring(game:HttpGet(SOPERA_URL))()
-        soperaLoaded = true
-    end)
-end
 
 local function unloadSoPeRa()
     for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
@@ -605,9 +606,22 @@ local function unloadSoPeRa()
     soperaLoaded = false
 end
 
+local function loadSoPeRa()
+    unloadSoPeRa()
+    pcall(function()
+        loadstring(game:HttpGet(SOPERA_URL))()
+        soperaLoaded = true
+    end)
+end
+
+-- При запуске SoPeRa СРАЗУ СКРЫВАЕМ (не показываем)
+task.spawn(function()
+    task.wait(1)
+    unloadSoPeRa()
+end)
+
 BDT:CreateLabel("SoPeRa AutoB — автобилд (V6.0 BETA / V5 STABLE)")
 BDT:CreateButton({Name="Запустить SoPeRa", Callback=function()
-    unloadSoPeRa()
     loadSoPeRa()
     RS:Notify({Title="RapyScript", Content="SoPeRa AutoB запущен", Duration=2})
 end})
@@ -622,12 +636,6 @@ BDT:CreateButton({Name="Статус SoPeRa", Callback=function()
     end
     RS:Notify({Title="RapyScript", Content = ok and "SoPeRa: загружен ✅" or "SoPeRa: не загружен ❌", Duration=3})
 end})
-
--- Автозапуск SoPeRa в фоне при старте
-task.spawn(function()
-    task.wait(2)
-    if not UNLOADED then loadSoPeRa() end
-end)
 
 -- 5. ИГРОКИ
 local PT = W:CreateTab("Игроки", 4483362458)
@@ -806,8 +814,7 @@ end})
 SetT:CreateButton({Name="Показать Pine Tree", Callback=function()
     local g = findPineGui()
     if g then
-        for _, d in ipairs(g:GetDescendants()) do pcall(function() d.Visible = true end) end
-        g.Enabled = true
+        showPineWindow(g)
         S.HidePine = false
         getgenv().RapyHidePine = false
         RS:Notify({Title="RapyScript", Content="Pine Tree показан", Duration=2})
@@ -1077,9 +1084,13 @@ task.spawn(function()
             if UNLOADED then break end
             local g = findPineGui()
             if g then
-                if S.HidePine then hidePineWindowOnly(g) end
+                if S.HidePine then
+                    hidePineWindowOnly(g)
+                else
+                    showPineWindow(g)
+                end
                 makePineDraggable(g)
-                RS:Notify({Title="RapyScript", Content="Pine Tree: иконка активна"..(S.HidePine and ", окно скрыто" or ""), Duration=2})
+                RS:Notify({Title="RapyScript", Content="Pine Tree: "..(S.HidePine and "окно скрыто" or "окно показано")..", иконка активна", Duration=2})
                 break
             end
         end
