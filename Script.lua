@@ -1,5 +1,5 @@
 -- RapyScript v7.8 | BABFT FULL | TG: @mctirs_fnaf
-local V = "7.88"
+local V = "7.8"
 
 local RS = nil
 do
@@ -88,7 +88,7 @@ local pill = Instance.new("Frame")
 pill.Name = "TopPill"
 pill.Size = UDim2.new(0, 0, 0, 34)
 pill.AutomaticSize = Enum.AutomaticSize.X
-pill.Position = UDim2.new(0.5, 0, 0, 8) -- подняли чуть выше
+pill.Position = UDim2.new(0.5, 0, 0, 8) -- HUD ПОДНЯТ
 pill.AnchorPoint = Vector2.new(0.5, 0)
 pill.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
 pill.BackgroundTransparency = 0.25
@@ -176,7 +176,7 @@ timeIconLbl.Text = "T"
 local tpsPill = Instance.new("Frame")
 tpsPill.Name = "TpsPill"
 tpsPill.Size = UDim2.new(0, 100, 0, 26)
-tpsPill.Position = UDim2.new(0.5, 0, 0, 46) -- было 52, теперь плотнее
+tpsPill.Position = UDim2.new(0.5, 0, 0, 46) -- TPS ПОДНЯТ
 tpsPill.AnchorPoint = Vector2.new(0.5, 0)
 tpsPill.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
 tpsPill.BackgroundTransparency = 0.25
@@ -1522,4 +1522,4 @@ task.spawn(function()
     end
 end)
 
-RS:Notify({Title="RapyScript", Content="Обновление "..V.." - загружен. TG: @mctirs_fnaf", Duration=5})
+RS:Notify({Title="RapyScript", Content="Обновление "..V.." - загруж929ен. TG: @mctirs_fnaf", Duration=5})
