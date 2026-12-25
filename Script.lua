@@ -1,5 +1,5 @@
--- RapyScript v7.8 | BABFT FULL | TG: @mctirs_fnaf
-local V = "7.8"
+-- RapyScript v7.9 | BABFT FULL | TG: @mctirs_fnaf
+local V = "7.9"
 
 local RS = nil
 do
@@ -579,7 +579,7 @@ local function refGold() local g = readGold(); if g then S.Gold = g end end
 
 local W = RS:CreateWindow({ Name = "RapyScript", LoadingTitle = "RapyScript", LoadingSubtitle = "v"..V.." | TG: @mctirs_fnaf", KeySystem = false })
 
--- ===== RAYFIELD BUTTON FIX + SHOW BELOW TPS =====
+-- ===== RAYFIELD BUTTON FIX: КРУГЛАЯ КНОПКА СЛЕВА =====
 local function fixRayfieldButton()
     for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
         if c then
@@ -588,11 +588,13 @@ local function fixRayfieldButton()
                     local ok, t = pcall(function() return o.Text end)
                     if ok and type(t) == "string" then
                         if t == "Rayfield Keybind" then o.Text = "RapyScript Keybind"
-                        elseif t == "Show Rayfield" then o.Text = "Открыть RapyScript"
-                        elseif t == "Hide Rayfield" then o.Text = "Скрыть RapyScript"
-                        elseif t == "Show RapyScript" then o.Text = "Открыть RapyScript"
-                        elseif t == "Hide RapyScript" then o.Text = "Скрыть RapyScript"
-                        elseif t:find("Rayfield") then o.Text = t:gsub("Rayfield", "RapyScript")
+                        elseif t == "Show Rayfield" then o.Text = ""
+                        elseif t == "Hide Rayfield" then o.Text = ""
+                        elseif t == "Show RapyScript" then o.Text = ""
+                        elseif t == "Hide RapyScript" then o.Text = ""
+                        elseif t == "Открыть RapyScript" then o.Text = ""
+                        elseif t == "Скрыть RapyScript" then o.Text = ""
+                        elseif t:find("Rayfield") then o.Text = ""
                         elseif t:lower() == "button" then o.Visible = false; o.TextTransparency = 1 end
                     end
                 end
@@ -601,7 +603,8 @@ local function fixRayfieldButton()
             for _, o in ipairs(c:GetDescendants()) do
                 if o:IsA("TextButton") or o:IsA("ImageButton") then
                     local ok, t = pcall(function() return o.Text end)
-                    if ok and type(t) == "string" and (t == "Открыть RapyScript" or t == "Скрыть RapyScript" or t == "RapyScript Keybind") then
+                    local isShow = ok and type(t) == "string" and (t == "Show RapyScript" or t == "Hide RapyScript" or t == "Открыть RapyScript" or t == "Скрыть RapyScript" or t == "RapyScript Keybind")
+                    if isShow then
                         local target = o
                         local p = o.Parent
                         if p and p:IsA("Frame") then
@@ -614,15 +617,37 @@ local function fixRayfieldButton()
                             if d:IsA("UIListLayout") then pcall(function() d.Enabled = false end) end
                         end
                         pcall(function()
-                            target.AnchorPoint = Vector2.new(0.5, 0)
-                            target.Position = UDim2.new(0.5, 0, 0, 96)
+                            target.AnchorPoint = Vector2.new(0, 0)
+                            target.Position = UDim2.new(0, 14, 0, 86)
+                            target.Size = UDim2.new(0, 36, 0, 36)
+                            target.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+                            target.BackgroundTransparency = 0.15
+                            target.Text = ""
                             target.AutomaticSize = Enum.AutomaticSize.None
                         end)
-                        if target ~= o then
-                            pcall(function()
-                                o.AnchorPoint = Vector2.new(0.5, 0)
-                                o.Position = UDim2.new(0.5, 0, 0, 0)
-                            end)
+                        local corner = target:FindFirstChildOfClass("UICorner")
+                        if not corner then corner = Instance.new("UICorner"); corner.Parent = target end
+                        pcall(function() corner.CornerRadius = UDim.new(1, 0) end)
+                        local stroke = target:FindFirstChildOfClass("UIStroke")
+                        if not stroke then stroke = Instance.new("UIStroke"); stroke.Parent = target end
+                        pcall(function()
+                            stroke.Color = Color3.fromRGB(80, 80, 90)
+                            stroke.Thickness = 1
+                            stroke.Transparency = 0.3
+                        end)
+                        -- иконка-точка внутри, чтобы было похоже на кнопку
+                        if not target:FindFirstChild("RapyDot") then
+                            local dot = Instance.new("Frame")
+                            dot.Name = "RapyDot"
+                            dot.Size = UDim2.new(0, 10, 0, 10)
+                            dot.Position = UDim2.new(0.5, -5, 0.5, -5)
+                            dot.BackgroundColor3 = Color3.fromRGB(255, 100, 200)
+                            dot.BackgroundTransparency = 0.1
+                            dot.BorderSizePixel = 0
+                            dot.Parent = target
+                            local dc = Instance.new("UICorner")
+                            dc.CornerRadius = UDim.new(1, 0)
+                            dc.Parent = dot
                         end
                     end
                 end
@@ -1522,4 +1547,4 @@ task.spawn(function()
     end
 end)
 
-RS:Notify({Title="RapyScript", Content="Обновление "..V.." - загружен. TG: @mctirs_fnaf", Duration=5})
+RS:Notify({Title="RapyScript", Content="Обновление "..V.." - загружен. TG: @mctirs_fnaf", Duration: 5})
