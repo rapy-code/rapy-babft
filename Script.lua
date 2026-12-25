@@ -1376,26 +1376,27 @@ trk(R.RenderStepped:Connect(function()
         for p,d in pairs(btD) do if not seen[p] then d.Text.Visible=false; if not p.Parent then d.Text:Remove(); btD[p]=nil end end end
     else for _,d in pairs(btD) do d.Text.Visible=false end end
 
+    -- HUD UPDATE (ИСПРАВЛЕНО: защита от nil)
     if S.HUD then
         hudGui.Enabled = true
-        hudFpsCount = hudFpsCount + 1
+        hudFpsCount = (hudFpsCount or 0) + 1
         local now = tick()
         if now - hudFpsTimer >= 0.5 then
-            local fps = hudFpsCount / (now - hudFpsTimer)
+            local fps = (hudFpsCount or 0) / math.max(now - hudFpsTimer, 0.001)
             hudFpsCount = 0
             hudFpsTimer = now
-            hudFPS.Text = string.format("%d FPS", math.floor(fps))
+            hudFPS.Text = string.format("%d FPS", math.floor(tonumber(fps) or 0))
             local ping = 0
             pcall(function()
                 local stats = game:GetService("Stats")
                 local net = stats:FindFirstChild("Network")
                 local p = net and net:FindFirstChild("Ping")
-                if p then ping = math.floor(p.Value) end
+                if p and p.Value then ping = math.floor(p.Value) end
             end)
-            hudPingVal = ping
+            hudPingVal = tonumber(ping) or 0
             hudPing.Text = string.format("%d ms", hudPingVal)
             local dt = os.date("*t")
-            hudClock.Text = string.format("%02d:%02d", dt.hour, dt.minute)
+            hudClock.Text = string.format("%02d:%02d", tonumber(dt.hour) or 0, tonumber(dt.minute) or 0)
             local tps = 20
             pcall(function()
                 local s = game:GetService("Stats")
@@ -1404,7 +1405,8 @@ trk(R.RenderStepped:Connect(function()
                 local val = hb and hb:FindFirstChild("value")
                 if val and val.Value and val.Value > 0 then tps = 1 / val.Value end
             end)
-            tpsText.Text = string.format("%.1f TPS", math.min(60, tps)):gsub("%.", ",")
+            local tpsNum = tonumber(tps) or 20
+            tpsText.Text = string.format("%.1f TPS", math.min(60, tpsNum)):gsub("%.", ",")
         end
     else
         hudGui.Enabled = false
