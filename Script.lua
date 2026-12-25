@@ -1,5 +1,5 @@
 -- RapyScript v7.2 | BABFT FULL | TG: @mctirs_fnaf
-local V = "7.2"
+local V = "igovno"
 
 local RS = nil
 do
@@ -343,30 +343,53 @@ local FT = W:CreateTab("Фарм", 4483362458)
 local fSt, fCnt = FT:CreateLabel("Статус: выкл"), FT:CreateLabel("Забегов: 0")
 local fRate, fGoldHr = FT:CreateLabel("В час: 0 забегов"), FT:CreateLabel("Голды в час: 0")
 
+-- Статистика фарма (скользящее окно 1 час)
 local farmHistory = {}
+local farmStartT = nil
+local WINDOW = 3600
+
+local function farmStatsReset()
+    farmHistory = {}
+    farmStartT = tick()
+    table.insert(farmHistory, {t = tick(), runs = S.Runs, gold = S.Gold})
+end
+
 local function farmStatsTick()
     local now = tick()
-    local cutoff = now - 3600
+    if not farmStartT then return end
+
+    local cutoff = now - WINDOW
     for i = #farmHistory, 1, -1 do
         if farmHistory[i].t < cutoff then table.remove(farmHistory, i) end
     end
-    table.insert(farmHistory, {t = now, runs = S.Runs, gold = S.Gold})
-    local runsHr, goldHr = 0, 0
-    if #farmHistory > 0 then
-        local first = farmHistory[1]
-        runsHr = S.Runs - first.runs
-        goldHr = S.Gold - first.gold
+    local last = farmHistory[#farmHistory]
+    if not last or (now - last.t) >= 1 then
+        table.insert(farmHistory, {t = now, runs = S.Runs, gold = S.Gold})
     end
+
+    local first = farmHistory[1]
+    local dt = math.max(now - first.t, 1)
+    local dRuns = S.Runs - first.runs
+    local dGold = S.Gold - first.gold
+
+    local runsHr = math.floor(dRuns * 3600 / dt)
+    local goldHr = math.floor(dGold * 3600 / dt)
+
+    if dt < 5 then runsHr, goldHr = 0, 0 end
+
     pcall(function()
-        fRate:Set("В час: "..runsHr.." забегов")
-        fGoldHr:Set("Голды в час: "..goldHr..G)
+        fRate:Set("В час: " .. runsHr .. " забегов")
+        fGoldHr:Set("Голды в час: " .. goldHr .. G)
     end)
 end
 
 task.spawn(function()
     while not UNLOADED do
-        task.wait(5)
-        if S.Farm then farmStatsTick() end
+        task.wait(2)
+        if S.Farm then
+            refGold()
+            farmStatsTick()
+        end
     end
 end)
 
@@ -375,8 +398,7 @@ UI.Farm = FT:CreateToggle({Name="Автофарм", CurrentValue=false, Callback
     if v then
         farmCF = nil; local h = HRP(); if h then farmCF = h.CFrame end
         farmWas = true
-        farmHistory = {}
-        table.insert(farmHistory, {t = tick(), runs = S.Runs, gold = S.Gold})
+        farmStatsReset()
         fSt:Set("Работает...")
         if farmTh then task.cancel(farmTh) end
         farmTh = task.spawn(function()
@@ -443,7 +465,8 @@ FT:CreateSlider({Name="Ожидание смерти", Range={1,5}, Increment=0.
 FT:CreateToggle({Name="Авто-респавн", CurrentValue=true, Callback=function(v) S.AutoRespawn=v end})
 FT:CreateButton({Name="Сбросить статистику", Callback=function()
     S.Runs=0; fCnt:Set("Забегов: 0")
-    farmHistory={}; table.insert(farmHistory, {t = tick(), runs = S.Runs, gold = S.Gold})
+    refGold()
+    farmStatsReset()
     fRate:Set("В час: 0 забегов"); fGoldHr:Set("Голды в час: 0"..G)
 end})
 FT:CreateDivider(); FT:CreateSection("Авто-сундуки")
