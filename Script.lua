@@ -2,7 +2,6 @@
 local V = "8.6"
 
 local RS = nil
-local RayfieldLib = nil
 do
     local urls = {
         "https://raw.githubusercontent.com/SiriusSoftwareLtd/Rayfield/main/source.lua",
@@ -10,7 +9,7 @@ do
     }
     for _, url in ipairs(urls) do
         local ok, res = pcall(function() return loadstring(game:HttpGet(url))() end)
-        if ok and res then RS = res; RayfieldLib = res; break end
+        if ok and res then RS = res; break end
     end
 end
 if not RS then
@@ -123,12 +122,14 @@ local function makeHudItem(order, iconColor, textColor, initText)
     item.BackgroundTransparency = 1
     item.LayoutOrder = order
     item.Parent = pill
+
     local itemLayout = Instance.new("UIListLayout")
     itemLayout.FillDirection = Enum.FillDirection.Horizontal
     itemLayout.Padding = UDim.new(0, 5)
     itemLayout.VerticalAlignment = Enum.VerticalAlignment.Center
     itemLayout.SortOrder = Enum.SortOrder.LayoutOrder
     itemLayout.Parent = item
+
     local icon = Instance.new("Frame")
     icon.Size = UDim2.new(0, 16, 0, 16)
     icon.BackgroundColor3 = iconColor
@@ -139,6 +140,7 @@ local function makeHudItem(order, iconColor, textColor, initText)
     local iconCorner = Instance.new("UICorner")
     iconCorner.CornerRadius = UDim.new(1, 0)
     iconCorner.Parent = icon
+
     local iconLabel = Instance.new("TextLabel")
     iconLabel.Size = UDim2.new(1, 0, 1, 0)
     iconLabel.BackgroundTransparency = 1
@@ -147,6 +149,7 @@ local function makeHudItem(order, iconColor, textColor, initText)
     iconLabel.TextScaled = true
     iconLabel.Font = Enum.Font.GothamBold
     iconLabel.Parent = icon
+
     local text = Instance.new("TextLabel")
     text.Size = UDim2.new(0, 0, 0, 22)
     text.AutomaticSize = Enum.AutomaticSize.X
@@ -158,6 +161,7 @@ local function makeHudItem(order, iconColor, textColor, initText)
     text.TextXAlignment = Enum.TextXAlignment.Left
     text.LayoutOrder = 1
     text.Parent = item
+
     return item, icon, iconLabel, text
 end
 
@@ -185,6 +189,7 @@ tpsStroke.Color = Color3.fromRGB(60, 60, 70)
 tpsStroke.Thickness = 1
 tpsStroke.Transparency = 0.4
 tpsStroke.Parent = tpsPill
+
 local tpsIcon = Instance.new("Frame")
 tpsIcon.Size = UDim2.new(0, 16, 0, 16)
 tpsIcon.Position = UDim2.new(0, 10, 0.5, -8)
@@ -203,6 +208,7 @@ tpsIconLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 tpsIconLbl.TextScaled = true
 tpsIconLbl.Font = Enum.Font.GothamBold
 tpsIconLbl.Parent = tpsIcon
+
 local tpsText = Instance.new("TextLabel")
 tpsText.Size = UDim2.new(1, -40, 1, 0)
 tpsText.Position = UDim2.new(0, 32, 0, 0)
@@ -214,6 +220,7 @@ tpsText.Font = Enum.Font.GothamMedium
 tpsText.TextXAlignment = Enum.TextXAlignment.Left
 tpsText.Parent = tpsPill
 
+-- ===== ПЕРЕМЕННЫЕ HUD =====
 local hudFpsCount, hudFpsTimer = 0, tick()
 local hudPingVal = 0
 
@@ -282,6 +289,7 @@ local function realClick(btn)
         VIM:SendMouseButtonEvent(x, y, 0, false, game, 0)
     end)
 end
+
 local function setTextBox(box, text)
     if not box then return false end
     local ok = pcall(function() box.Text = tostring(text) end)
@@ -290,6 +298,7 @@ local function setTextBox(box, text)
     task.wait(0.1)
     return ok
 end
+
 local function clickButton(btn)
     if not btn then return false end
     if realClick(btn) then return true end
@@ -404,6 +413,7 @@ end)
 if getgenv().RapyAutoRun == nil then getgenv().RapyAutoRun = true end
 S.AutoRun = getgenv().RapyAutoRun
 local AUTO_CODE = [[loadstring(game:HttpGet("https://raw.githubusercontent.com/rapy-code/rapy-babft/main/Script.lua"))()]]
+
 local function setAuto(v)
     getgenv().RapyAutoRun = v; S.AutoRun = v
     pcall(function()
@@ -443,6 +453,7 @@ local function findShop()
         end
     end
 end
+
 local function scanBuy()
     shopBtns = {}; local seen = {}
     for _, c in ipairs({LP:FindFirstChild("PlayerGui"), CG}) do
@@ -527,15 +538,9 @@ local function readGold()
 end
 local function refGold() local g = readGold(); if g then S.Gold = g end end
 
--- ===== ОКНО RAYFIELD =====
-local W = RS:CreateWindow({
-    Name = "RapyScript",
-    LoadingTitle = "RapyScript",
-    LoadingSubtitle = "v"..V.." | TG: @mctirs_fnaf",
-    KeySystem = false,
-})
+local W = RS:CreateWindow({ Name = "RapyScript", LoadingTitle = "RapyScript", LoadingSubtitle = "v"..V.." | TG: @mctirs_fnaf", KeySystem = false })
 
--- ===== СКРЫВАЕМ СТАРУЮ КНОПКУ =====
+-- ===== СКРЫВАЕМ СТАРУЮ КНОПКУ "Show Rayfield" / "Открыть RapyScript" =====
 local function hideOldRapyBtn()
     for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
         if c then
@@ -562,6 +567,7 @@ local function hideOldRapyBtn()
         end
     end
 end
+
 task.spawn(function()
     while not UNLOADED do
         task.wait(0.3)
@@ -569,28 +575,27 @@ task.spawn(function()
     end
 end)
 
--- ===== КНОПКА "R" В TOPBAR (РАБОЧАЯ) =====
+-- ===== КНОПКА "R" В TOPBAR (ВЫРОВНЕНА, ОТКРЫВАЕТ RAYFIELD) =====
 local rBtnGui = Instance.new("ScreenGui")
 rBtnGui.Name = "RapyRButton"
 rBtnGui.ResetOnSpawn = false
-rBtnGui.IgnoreGuiInset = false
+rBtnGui.IgnoreGuiInset = true
 rBtnGui.DisplayOrder = 999
 rBtnGui.Parent = CG
 
 local rBtn = Instance.new("TextButton")
 rBtn.Name = "RapyRBtn"
-rBtn.Size = UDim2.new(0, 36, 0, 36)
+rBtn.Size = UDim2.new(0, 34, 0, 34)
 rBtn.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
-rBtn.BackgroundTransparency = 0.1
+rBtn.BackgroundTransparency = 0.05
 rBtn.BorderSizePixel = 0
 rBtn.Text = "R"
 rBtn.TextColor3 = Color3.fromRGB(255, 215, 0)
-rBtn.TextSize = 20
+rBtn.TextSize = 18
 rBtn.Font = Enum.Font.GothamBold
 rBtn.AutoButtonColor = true
 rBtn.Active = true
-rBtn.ZIndex = 100
-rBtn.Position = UDim2.new(0, 154, 0, 4)
+rBtn.Position = UDim2.new(0, 166, 0, 10)
 rBtn.Parent = rBtnGui
 
 local rCorner = Instance.new("UICorner")
@@ -600,74 +605,46 @@ rCorner.Parent = rBtn
 local rStroke = Instance.new("UIStroke")
 rStroke.Color = Color3.fromRGB(255, 215, 0)
 rStroke.Thickness = 1.5
-rStroke.Transparency = 0.4
+rStroke.Transparency = 0.35
 rStroke.Parent = rBtn
 
-local function openRapyMenu()
-    local opened = false
-    if RayfieldLib then
-        for _, m in ipairs({"Toggle", "Open", "Show", "SetVisible"}) do
-            if type(RayfieldLib[m]) == "function" then
-                local ok = pcall(function()
-                    if m == "Toggle" then RayfieldLib:Toggle()
-                    elseif m == "SetVisible" then RayfieldLib:SetVisible(true)
-                    else RayfieldLib[m](RayfieldLib) end
-                end)
-                if ok then opened = true; break end
-            end
+local function toggleRayfield()
+    local ok = pcall(function()
+        if RS then
+            if type(RS.Toggle) == "function" then RS:Toggle(); return true end
+            if type(RS.Open) == "function" then RS:Open(); return true end
+            if type(RS.Show) == "function" then RS:Show(); return true end
         end
-    end
-    if not opened and W then
-        for _, m in ipairs({"Toggle", "Open", "Show", "SetVisibility", "SetVisible"}) do
-            if type(W[m]) == "function" then
-                local ok = pcall(function()
-                    if m == "SetVisibility" or m == "SetVisible" then W[m](W, true)
-                    else W[m](W) end
-                end)
-                if ok then opened = true; break end
-            end
-        end
-    end
-    if not opened then
-        for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
-            if c then
-                for _, o in ipairs(c:GetDescendants()) do
-                    if o:IsA("TextButton") or o:IsA("ImageButton") then
-                        local ok, t = pcall(function() return o.Text end)
-                        if ok and type(t) == "string" then
-                            local tl = t:lower()
-                            if tl:find("show rayfield") or tl:find("hide rayfield")
-                            or tl:find("открыть rapyscript") or tl:find("скрыть rapyscript")
-                            or tl:find("показать rapyscript") then
-                                o.Visible = true
-                                if o.Parent and o.Parent:IsA("GuiObject") then o.Parent.Visible = true end
-                                clickButton(o)
-                                task.wait(0.15)
-                                opened = true
-                                break
+    end)
+    if ok then return end
+
+    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
+        if c then
+            for _, g in ipairs(c:GetChildren()) do
+                if g:IsA("ScreenGui") and (g.Name:lower():find("rayfield") or g.Name:lower():find("rapyscript")) then
+                    for _, o in ipairs(g:GetDescendants()) do
+                        if o:IsA("TextButton") or o:IsA("ImageButton") then
+                            local ok2, t = pcall(function() return o.Text end)
+                            if ok2 and type(t) == "string" then
+                                local tl = t:lower()
+                                if tl:find("show rayfield") or tl:find("hide rayfield")
+                                or tl:find("открыть rapyscript") or tl:find("скрыть rapyscript") then
+                                    o.Visible = true
+                                    if o.Parent and o.Parent:IsA("GuiObject") then o.Parent.Visible = true end
+                                    clickButton(o)
+                                    task.wait(0.1)
+                                    return
+                                end
                             end
                         end
                     end
                 end
-                if opened then break end
             end
         end
     end
-    return opened
 end
 
-rBtn.MouseButton1Click:Connect(function()
-    local ok = openRapyMenu()
-    if not ok then
-        RS:Notify({Title="RapyScript", Content="Меню не открылось. Проверь RayfieldLib.", Duration=3})
-    end
-end)
-
-U.InputBegan:Connect(function(input)
-    if input.KeyCode == Enum.KeyCode.R and not U:GetFocusedTextBox() then
-        openRapyMenu()
-    end
-end)
+rBtn.MouseButton1Click:Connect(toggleRayfield)
 
 -- 1. FARM
 local FT = W:CreateTab("Фарм", 4483362458)
@@ -1375,29 +1352,30 @@ trk(R.RenderStepped:Connect(function()
         for p,d in pairs(btD) do if not seen[p] then d.Text.Visible=false; if not p.Parent then d.Text:Remove(); btD[p]=nil end end end
     else for _,d in pairs(btD) do d.Text.Visible=false end end
 
-    -- HUD UPDATE (ЗАЩИТА ОТ NIL)
+    -- HUD UPDATE (ВРЕМЯ С УСТРОЙСТВА)
     if S.HUD then
         hudGui.Enabled = true
-        hudFpsCount = (tonumber(hudFpsCount) or 0) + 1
+        hudFpsCount = hudFpsCount + 1
         local now = tick()
         if now - hudFpsTimer >= 0.5 then
-            local fps = (tonumber(hudFpsCount) or 0) / math.max(now - hudFpsTimer, 0.001)
+            local fps = hudFpsCount / (now - hudFpsTimer)
             hudFpsCount = 0
             hudFpsTimer = now
-            hudFPS.Text = string.format("%d FPS", math.floor(tonumber(fps) or 0))
+            hudFPS.Text = string.format("%d FPS", math.floor(fps))
+
             local ping = 0
             pcall(function()
                 local stats = game:GetService("Stats")
                 local net = stats:FindFirstChild("Network")
                 local p = net and net:FindFirstChild("Ping")
-                if p and p.Value then ping = math.floor(p.Value) end
+                if p then ping = math.floor(p.Value) end
             end)
-            hudPingVal = tonumber(ping) or 0
-            hudPing.Text = string.format("%d ms", math.floor(hudPingVal))
+            hudPingVal = ping
+            hudPing.Text = string.format("%d ms", hudPingVal)
+
             local dt = os.date("*t")
-            local hh = (dt and tonumber(dt.hour)) or 0
-            local mm = (dt and tonumber(dt.minute)) or 0
-            hudClock.Text = string.format("%02d:%02d", hh, mm)
+            hudClock.Text = string.format("%02d:%02d", dt.hour, dt.minute)
+
             local tps = 20
             pcall(function()
                 local s = game:GetService("Stats")
@@ -1406,8 +1384,7 @@ trk(R.RenderStepped:Connect(function()
                 local val = hb and hb:FindFirstChild("value")
                 if val and val.Value and val.Value > 0 then tps = 1 / val.Value end
             end)
-            local tpsNum = tonumber(tps) or 20
-            tpsText.Text = string.format("%.1f TPS", math.min(60, tpsNum)):gsub("%.", ",")
+            tpsText.Text = string.format("%.1f TPS", math.min(60, tps)):gsub("%.", ",")
         end
     else
         hudGui.Enabled = false
@@ -1467,10 +1444,13 @@ task.spawn(function()
     end
 end)
 
+-- ============================================================
 -- SHOP LOAD + PINE TREE
+-- ============================================================
 task.spawn(function()
     if UNLOADED then return end
     pcall(function() loadstring(game:HttpGet('https://guardscripts.com/loader/script?id=g_09dafbcd', true))() end)
+
     task.spawn(function()
         for _ = 1, 60 do
             task.wait(0.5)
@@ -1484,6 +1464,7 @@ task.spawn(function()
             end
         end
     end)
+
     local startT = tick()
     while not shopGui and not UNLOADED and (tick() - startT) < 60 do
         refreshShopRefs()
