@@ -285,17 +285,17 @@ end
 local function readGold()
     local f = nil
     pcall(function()
-        local df = nil
-        for _, n in ipairs({"data","Data","stats","Stats","playerdata","PlayerData"}) do df = LP:FindFirstChild(n); if df then break end end
+        local df = LP:FindFirstChild("data") or LP:FindFirstChild("Data") or LP:FindFirstChild("stats") or LP:FindFirstChild("Stats")
         if df then
-            for _, vn in ipairs({"gold","Gold","GoldValue","Wood","wood"}) do
-                local v = df:FindFirstChild(vn)
-                if v and (v:IsA("IntValue") or v:IsA("NumberValue")) then f = math.floor(v.Value); return end
+            local gv = df:FindFirstChild("gold") or df:FindFirstChild("Gold")
+            if gv and (gv:IsA("IntValue") or gv:IsA("NumberValue")) then
+                f = math.floor(gv.Value)
+                return
             end
             for _, d in ipairs(df:GetDescendants()) do
                 if d:IsA("IntValue") or d:IsA("NumberValue") then
                     local nl = d.Name:lower()
-                    if nl:find("gold") or nl:find("wood") then f = math.floor(d.Value); return end
+                    if nl:find("gold") then f = math.floor(d.Value); return end
                 end
             end
         end
@@ -307,7 +307,7 @@ local function readGold()
             for _, v in ipairs(ls:GetChildren()) do
                 if v:IsA("IntValue") or v:IsA("NumberValue") then
                     local nl = v.Name:lower()
-                    if nl:find("gold") or nl:find("coin") or nl:find("money") or nl:find("wood") then f=math.floor(v.Value); return end
+                    if nl:find("gold") or nl:find("coin") or nl:find("money") then f = math.floor(v.Value); return end
                 end
             end
         end
@@ -342,140 +342,219 @@ task.spawn(function()
     end
 end)
 
--- 1. ФАРМ
+-- 1. ФАРМ (Scarab — инлайн, в фоне)
 local FT = W:CreateTab("Фарм", 4483362458)
 local fSt, fCnt = FT:CreateLabel("Статус: выкл"), FT:CreateLabel("Забегов: 0")
-UI.Farm = FT:CreateToggle({Name="Scarab AutoFarm (фон)", CurrentValue=false, Callback=function(v)
-    if not v then
-        RS:Notify({Title="RapyScript", Content="Scarab уже загружен. Перезайди для сброса.", Duration=4})
-        return
-    end
+local farmOn = false
+local goldHistory = {}
+local goldPerHour = 0
+local lastGold = nil
+local lastGoldTime = 0
+local goldLbl = nil
 
-    local before = {}
-    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
-        if c then
-            for _, g in ipairs(c:GetChildren()) do
-                if g:IsA("ScreenGui") then before[g] = true end
-            end
-        end
-    end
+local Scarab = {}
+do
+    local TweenService = game:GetService("TweenService")
+    local RunService = game:GetService("RunService")
+    local Players = game:GetService("Players")
+    local VirtualInputManager = game:GetService("VirtualInputManager")
 
-    RS:Notify({Title="RapyScript", Content="Scarab: загрузка...", Duration=3})
-    print("[RapyScript] Scarab: старт loadstring")
+    local player = Players.LocalPlayer
+    local gravityNormal = workspace.Gravity
+    local isRunning = false
+    local speed = 375
+    local currentTween = nil
+
+    local destinations = {
+        CFrame.new(-43.6134491, 62.1137619, 672.744934, -0.999842644, -0.00183729955, 0.017645346, 0, 0.994622767, 0.103564225, -0.0177407414, 0.103547923, -0.994466245),
+        CFrame.new(-60.1504707, 97.4659729, 8767.91406, -0.99889338, 0.000705028593, 0.0470264405, 0, 0.999887645, -0.0149902813, -0.047031723, -0.0149736926, -0.998781145),
+        CFrame.new(-54.331871, -345.398346, 9488.60645, -0.98221302, 0, 0.187770084, 0, 1, 0, -0.187770084, 0, -0.98221302),
+    }
+
+    local screenGui = Instance.new("ScreenGui", game.CoreGui)
+    screenGui.Name = "ScarabAutoFarmUI"
+    screenGui.ResetOnSpawn = false
+    screenGui.Enabled = false
+
+    local menu = Instance.new("Frame")
+    menu.Size = UDim2.fromScale(0.2, 0.2)
+    menu.Position = UDim2.fromScale(0.4, 0.4)
+    menu.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+    menu.BorderSizePixel = 0
+    menu.Active = true
+    menu.Draggable = true
+    menu.Parent = screenGui
+
+    local close = Instance.new("TextButton")
+    close.Size = UDim2.fromScale(0.15, 0.25)
+    close.Position = UDim2.fromScale(0.82, 0.02)
+    close.Text = "X"
+    close.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+    close.TextColor3 = Color3.new(1, 1, 1)
+    close.Parent = menu
+
+    local toggle = Instance.new("TextButton")
+    toggle.Size = UDim2.fromScale(0.8, 0.5)
+    toggle.Position = UDim2.fromScale(0.1, 0.4)
+    toggle.Text = "AutoFarm + AntiAfk"
+    toggle.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+    toggle.TextColor3 = Color3.new(1, 1, 1)
+    toggle.Parent = menu
+
+    close.MouseButton1Click:Connect(function()
+        isRunning = false
+        workspace.Gravity = gravityNormal
+        if currentTween then currentTween:Cancel() end
+        screenGui:Destroy()
+    end)
+
+    local function moveTo(targetCFrame, setGravity)
+        local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        if not root then return end
+        local distance = (root.Position - targetCFrame.Position).Magnitude
+        local duration = distance / speed
+        currentTween = TweenService:Create(root, TweenInfo.new(duration, Enum.EasingStyle.Linear), {CFrame = targetCFrame})
+        currentTween:Play()
+        local reached = false
+        currentTween.Completed:Connect(function() reached = true end)
+        if setGravity then workspace.Gravity = gravityNormal else workspace.Gravity = 0 end
+        while not reached and isRunning do RunService.Heartbeat:Wait() end
+    end
 
     task.spawn(function()
-        local ok, err = pcall(function()
-            loadstring(game:HttpGet("https://raw.githubusercontent.com/scarabhub/buildaboatAutoFarm/refs/heads/main/main.lua"))()
-        end)
-
-        if not ok then
-            print("[RapyScript] Scarab ОШИБКА: " .. tostring(err))
-            RS:Notify({Title="RapyScript", Content="Scarab ОШИБКА: " .. tostring(err), Duration=10})
-            return
+        while true do
+            task.wait(10)
+            if isRunning then
+                VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.K, false, game)
+                VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.K, false, game)
+            end
         end
+    end)
 
-        print("[RapyScript] Scarab: loadstring выполнен успешно")
-        RS:Notify({Title="RapyScript", Content="Scarab загружен. GUI скроется через 5с...", Duration=4})
+    local function autoFarmLoop()
+        while isRunning do
+            local char = player.Character or player.CharacterAdded:Wait()
+            local root = char:WaitForChild("HumanoidRootPart", 5)
+            if not root then return end
+            for i, cf in ipairs(destinations) do
+                if not isRunning then return end
+                moveTo(cf, i == #destinations)
+            end
+            repeat wait(1) until player.CharacterAdded:Wait()
+        end
+    end
 
-        task.wait(5)
-        if UNLOADED then return end
+    toggle.MouseButton1Click:Connect(function()
+        isRunning = not isRunning
+        if not isRunning then
+            toggle.Text = "AutoFarm + AntiAfk"
+            workspace.Gravity = gravityNormal
+            if currentTween then currentTween:Cancel() end
+        else
+            toggle.Text = "Stop AutoFarm"
+            task.spawn(autoFarmLoop)
+        end
+    end)
 
-        local hidden = 0
-        for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
-            if c then
-                for _, g in ipairs(c:GetChildren()) do
-                    if g:IsA("ScreenGui") and not before[g] and not isOurs(g.Name) then
-                        local gn = g.Name:lower()
-                        if gn:find("scarab") or gn:find("autofarm") or gn:find("buildaboat")
-                           or gn:find("boat") or gn:find("farm") or gn:find("auto") then
-                            pcall(function() g.Enabled = false end)
-                            hidden = hidden + 1
-                            print("[RapyScript] Скрыт GUI: " .. g.Name)
-                        end
-                    end
+    player.CharacterAdded:Connect(function()
+        if isRunning then task.spawn(autoFarmLoop) end
+    end)
+
+    player.CharacterAdded:Connect(function()
+        if isRunning then
+            local char = player.Character or player.CharacterAdded:Wait()
+            local root = char:WaitForChild("HumanoidRootPart", 5)
+            if root then
+                wait(1)
+                moveTo(destinations[1], false)
+                task.spawn(autoFarmLoop)
+            end
+        end
+    end)
+
+    Scarab.start = function()
+        if not isRunning then
+            isRunning = true
+            toggle.Text = "Stop AutoFarm"
+            task.spawn(autoFarmLoop)
+        end
+    end
+    Scarab.stop = function()
+        if isRunning then
+            isRunning = false
+            toggle.Text = "AutoFarm + AntiAfk"
+            workspace.Gravity = gravityNormal
+            if currentTween then currentTween:Cancel() end
+        end
+    end
+    Scarab.isRunning = function() return isRunning end
+    Scarab.showGui = function() screenGui.Enabled = true end
+    Scarab.hideGui = function() screenGui.Enabled = false end
+    Scarab.destroy = function()
+        isRunning = false
+        workspace.Gravity = gravityNormal
+        if currentTween then currentTween:Cancel() end
+        pcall(function() screenGui:Destroy() end)
+    end
+end
+
+local function updateGoldCounter()
+    local g = readGold()
+    if g == nil then return end
+    local now = tick()
+    if lastGold ~= nil and now > lastGoldTime then
+        local dt = now - lastGoldTime
+        local dg = g - lastGold
+        if dt > 0 and dg > 0 then
+            table.insert(goldHistory, {t = now, g = g})
+            while #goldHistory > 0 and now - goldHistory[1].t > 3600 do
+                table.remove(goldHistory, 1)
+            end
+            if #goldHistory >= 2 then
+                local first = goldHistory[1]
+                local span = now - first.t
+                if span > 0 then
+                    goldPerHour = math.floor((g - first.g) / span * 3600)
                 end
             end
         end
+    end
+    lastGold = g
+    lastGoldTime = now
+end
 
-        if hidden == 0 then
-            print("[RapyScript] Scarab: новых GUI для скрытия не найдено (возможно, GUI называется иначе)")
-            RS:Notify({Title="RapyScript", Content="Scarab: GUI не найден для скрытия. Проверь F9 → Console.", Duration=6})
-        else
-            RS:Notify({Title="RapyScript", Content="Scarab: скрыто GUI: " .. hidden, Duration=3})
-        end
-    end)
-end})
-FT:CreateSlider({Name="Задержка стадий", Range={0.1,1}, Increment=0.05, Suffix="с", CurrentValue=0.25, Callback=function(v) S.StageDelay=v end})
-FT:CreateSlider({Name="Задержка сундука", Range={0.5,3}, Increment=0.1, Suffix="с", CurrentValue=1, Callback=function(v) S.ChestDelay=v end})
-FT:CreateSlider({Name="Ожидание смерти", Range={1,5}, Increment=0.5, Suffix="с", CurrentValue=2, Callback=function(v) S.WaitDeath=v end})
-FT:CreateToggle({Name="Авто-респавн", CurrentValue=true, Callback=function(v) S.AutoRespawn=v end})
-FT:CreateButton({Name="Сбросить статистику", Callback=function() S.Runs=0; fCnt:Set("Забегов: 0") end})
-FT:CreateDivider(); FT:CreateSection("Авто-сундуки")
-UI.AutoChest = FT:CreateToggle({Name="Авто-сундуки", CurrentValue=false, Callback=function(v) S.AutoChest=v end})
-FT:CreateButton({Name="Собрать сундуки", Callback=function()
-    local hr = HRP(); if not hr then return end
-    local n = 0
-    for _, d in ipairs(workspace:GetDescendants()) do
-        if d:IsA("ProximityPrompt") and d.Enabled then
-            local pn = (d.Parent and d.Parent.Name or ""):lower()
-            if pn:find("chest") or pn:find("reward") or pn:find("crate") then pcall(function() fireproximityprompt(d); n=n+1 end) end
-        elseif d:IsA("BasePart") and d.Name=="Trigger" then
-            local pn = (d.Parent and d.Parent.Name or ""):lower()
-            if pn:find("chest") or pn:find("reward") then pcall(function() firetouchinterest(hr,d,0); task.wait(0.05); firetouchinterest(hr,d,1); n=n+1 end) end
-        end
-    end
-    RS:Notify({Title="RapyScript", Content="Сундуков: "..n, Duration=2})
-end})
-FT:CreateDivider(); FT:CreateSection("Фарм конфет")
-local cSt, cH, cC = FT:CreateLabel("Выкл"), FT:CreateLabel("Домов: 0"), FT:CreateLabel("Конфет: 0")
-local function cForce(p)
-    if cPool[p] then return end
-    cPool[p] = R.Heartbeat:Connect(function()
-        if not S.Candy or not p or not p.Parent then if cPool[p] then cPool[p]:Disconnect(); cPool[p]=nil end; return end
-        local h = HRP()
-        if h then p.CFrame=h.CFrame; p.Size=Vector3.new(10,10,10); p.CanCollide=false; p.Transparency=1 end
-    end)
-end
-local function cFarm()
-    local hs = workspace:FindFirstChild("Houses"); if not hs then return end
-    for _, d in ipairs(hs:GetDescendants()) do
-        if d.Name=="DoorInnerTouch" and d:IsA("BasePart") and not d:GetAttribute("Forced") then cCnt.h=cCnt.h+1; cForce(d); d:SetAttribute("Forced", true) end
-        if d.Name=="GiantHand" then pcall(function() d:Destroy() end) end
-    end
-    cH:Set("Домов: "..cCnt.h)
-end
-FT:CreateToggle({Name="Фарм конфет", CurrentValue=false, Callback=function(v)
-    S.Candy = v
+UI.Farm = FT:CreateToggle({Name="АФК Фарм вкл", CurrentValue=false, Callback=function(v)
+    farmOn = v
+    S.Farm = v
     if v then
-        if cTh then task.cancel(cTh) end
-        if cConn then cConn:Disconnect() end
-        local hs = workspace:FindFirstChild("Houses")
-        if not hs then RS:Notify({Title="RapyScript", Content="Нет Houses", Duration=3}); S.Candy=false; return end
-        cConn = trk(hs.ChildAdded:Connect(function() if S.Candy then task.wait(0.3); cFarm() end end))
-        cTh = task.spawn(function()
-            while S.Candy and not UNLOADED do
-                pcall(function()
-                    cFarm()
-                    local dt = LP:FindFirstChild("Data")
-                    if dt then
-                        local b,o,p = dt:FindFirstChild("CandyBlue"), dt:FindFirstChild("CandyOrange"), dt:FindFirstChild("CandyPurple")
-                        if b then cCnt.b=b.Value end; if o then cCnt.y=o.Value end; if p then cCnt.p=p.Value end
-                        cC:Set(string.format("Конфет: %d (%d/%d/%d)", cCnt.b+cCnt.y+cCnt.p, cCnt.b,cCnt.y,cCnt.p))
-                    end
-                end)
-                task.wait(1)
-            end
-        end)
-        cSt:Set("Работает...")
+        Scarab.start()
+        Scarab.hideGui()
+        pcall(function() fSt:Set("Работает (Scarab)") end)
     else
-        if cTh then task.cancel(cTh); cTh=nil end
-        if cConn then cConn:Disconnect(); cConn=nil end
-        for _, cn in pairs(cPool) do pcall(function() cn:Disconnect() end) end
-        cPool={}; cSt:Set("Выкл")
+        Scarab.stop()
+        pcall(function() fSt:Set("Выкл") end)
     end
 end})
-FT:CreateToggle({Name="Скрывать Backpack", CurrentValue=false, Callback=function(v) S.HideUI=v; pcall(function() SG:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, not v) end) end})
-FT:CreateToggle({Name="Anti-AFK", CurrentValue=true, Callback=function(v) S.AntiAFK=v end})
+
+FT:CreateSlider({Name="Задержка сундука", Range={0.5,3}, Increment=0.1, Suffix="с", CurrentValue=1.0, Callback=function(v) S.ChestDelay=v end})
+FT:CreateSlider({Name="Ожидание смерти", Range={1,5}, Increment=0.5, Suffix="с", CurrentValue=2.0, Callback=function(v) S.WaitDeath=v end})
+FT:CreateToggle({Name="Авто-респавн", CurrentValue=true, Callback=function(v) S.AutoRespawn=v end})
+FT:CreateButton({Name="Сбросить статистику", Callback=function() S.Runs=0; pcall(function() fCnt:Set("Забегов: 0") end) end})
+
+FT:CreateDivider(); FT:CreateSection("Счётчик голды")
+goldLbl = FT:CreateLabel("Голда/час: 0")
+FT:CreateButton({Name="Сбросить счётчик", Callback=function()
+    goldHistory = {}; goldPerHour = 0; lastGold = nil; lastGoldTime = 0
+    pcall(function() goldLbl:Set("Голда/час: 0") end)
+end})
+
+task.spawn(function()
+    while not UNLOADED do
+        task.wait(2)
+        updateGoldCounter()
+        pcall(function() goldLbl:Set("Голда/час: " .. goldPerHour) end)
+    end
+end)
 
 -- 2. МАГАЗИН
 local ST = W:CreateTab("Магазин", 4483362458)
@@ -491,6 +570,7 @@ local function updShop()
     end)
 end
 task.spawn(function() while not UNLOADED do task.wait(0.4); refGold(); updShop() end end)
+
 
 ST:CreateButton({Name="Купить ёлки", Callback=function()
     if qtyIn and qtyIn.Text then local n=tonumber(qtyIn.Text); if n and n>=1 then S.Qty=math.floor(n) end end
@@ -523,7 +603,6 @@ ST:CreateToggle({Name="Авто-покупка вкл", CurrentValue=false, Call
 buyDD = ST:CreateDropdown({Name="Предмет", Options={}, CurrentOption={}, Callback=function(o) S.AutoBuyItem=type(o)=="table" and o[1] or o end})
 ST:CreateButton({Name="Обновить список", Callback=function() local l=scanBuy(); if #l==0 then RS:Notify({Title="RapyScript", Content="Не найдено", Duration=2}) else buyDD:Refresh(l,true) end end})
 ST:CreateButton({Name="Сбросить (Все Buy)", Callback=function() S.AutoBuyItem=""; buyDD:Refresh(scanBuy(),true) end})
-
 -- 3. ДВИЖЕНИЕ
 local MT = W:CreateTab("Движение", 4483362458)
 MT:CreateButton({Name="Запустить окно Fly V4", Callback=function() loadstring(game:HttpGet("https://scriptblox.com/raw/Universal-Script-Fly-V4-modern-244457"))() end})
