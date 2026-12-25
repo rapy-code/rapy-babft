@@ -1,5 +1,5 @@
 -- RapyScript v7.2 | BABFT FULL | TG: @mctirs_fnaf
-local V = "igovno"
+local V = "7.2"
 
 local RS = nil
 do
@@ -341,64 +341,12 @@ end)
 -- 1. ФАРМ
 local FT = W:CreateTab("Фарм", 4483362458)
 local fSt, fCnt = FT:CreateLabel("Статус: выкл"), FT:CreateLabel("Забегов: 0")
-local fRate, fGoldHr = FT:CreateLabel("В час: 0 забегов"), FT:CreateLabel("Голды в час: 0")
-
--- Статистика фарма (скользящее окно 1 час)
-local farmHistory = {}
-local farmStartT = nil
-local WINDOW = 3600
-
-local function farmStatsReset()
-    farmHistory = {}
-    farmStartT = tick()
-    table.insert(farmHistory, {t = tick(), runs = S.Runs, gold = S.Gold})
-end
-
-local function farmStatsTick()
-    local now = tick()
-    if not farmStartT then return end
-
-    local cutoff = now - WINDOW
-    for i = #farmHistory, 1, -1 do
-        if farmHistory[i].t < cutoff then table.remove(farmHistory, i) end
-    end
-    local last = farmHistory[#farmHistory]
-    if not last or (now - last.t) >= 1 then
-        table.insert(farmHistory, {t = now, runs = S.Runs, gold = S.Gold})
-    end
-
-    local first = farmHistory[1]
-    local dt = math.max(now - first.t, 1)
-    local dRuns = S.Runs - first.runs
-    local dGold = S.Gold - first.gold
-
-    local runsHr = math.floor(dRuns * 3600 / dt)
-    local goldHr = math.floor(dGold * 3600 / dt)
-
-    if dt < 5 then runsHr, goldHr = 0, 0 end
-
-    pcall(function()
-        fRate:Set("В час: " .. runsHr .. " забегов")
-        fGoldHr:Set("Голды в час: " .. goldHr .. G)
-    end)
-end
-
-task.spawn(function()
-    while not UNLOADED do
-        task.wait(2)
-        if S.Farm then
-            refGold()
-            farmStatsTick()
-        end
-    end
-end)
 
 UI.Farm = FT:CreateToggle({Name="Автофарм", CurrentValue=false, Callback=function(v)
     S.Farm = v
     if v then
         farmCF = nil; local h = HRP(); if h then farmCF = h.CFrame end
         farmWas = true
-        farmStatsReset()
         fSt:Set("Работает...")
         if farmTh then task.cancel(farmTh) end
         farmTh = task.spawn(function()
@@ -465,9 +413,6 @@ FT:CreateSlider({Name="Ожидание смерти", Range={1,5}, Increment=0.
 FT:CreateToggle({Name="Авто-респавн", CurrentValue=true, Callback=function(v) S.AutoRespawn=v end})
 FT:CreateButton({Name="Сбросить статистику", Callback=function()
     S.Runs=0; fCnt:Set("Забегов: 0")
-    refGold()
-    farmStatsReset()
-    fRate:Set("В час: 0 забегов"); fGoldHr:Set("Голды в час: 0"..G)
 end})
 FT:CreateDivider(); FT:CreateSection("Авто-сундуки")
 UI.AutoChest = FT:CreateToggle({Name="Авто-сундуки", CurrentValue=false, Callback=function(v) S.AutoChest=v end})
@@ -536,7 +481,7 @@ end})
 FT:CreateToggle({Name="Скрывать Backpack", CurrentValue=false, Callback=function(v) S.HideUI=v; pcall(function() SG:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, not v) end) end})
 FT:CreateToggle({Name="Anti-AFK", CurrentValue=true, Callback=function(v) S.AntiAFK=v end})
 
--- 2. МАГАЗИН
+-- 2. МАГАЗИН (ручной, без автобая)
 local ST = W:CreateTab("Магазин", 4483362458)
 local stL, pL, cL, gL, vL = ST:CreateLabel("Статус: загрузка..."), ST:CreateLabel("Цена: "..PRICE..G), ST:CreateLabel("Покупка: 1 × "..PRICE.." = "..PRICE.."G"), ST:CreateLabel("Голда: ..."), ST:CreateLabel("Вердикт: —")
 local qtyIn = ST:CreateInput({Name="Сколько ёлок купить", PlaceholderText="Например: 25", RemoveTextAfterFocusLost=false, Callback=function(t) local n=tonumber(t); if n and n>=1 then S.Qty=math.floor(n) end end})
@@ -577,11 +522,6 @@ ST:CreateButton({Name="Тест: инфо о магазине", Callback=functio
     if getconnections then local ok, cs = pcall(getconnections, shopBtn.MouseButton1Click); if ok and cs then n = #cs end end
     RS:Notify({Title="RapyScript", Content="Кнопка: "..tostring(shopBtn.Text).." | Click-conns: "..n, Duration=4})
 end})
-ST:CreateDivider(); ST:CreateSection("Авто-покупка предметов")
-ST:CreateToggle({Name="Авто-покупка вкл", CurrentValue=false, Callback=function(v) S.AutoBuy=v end})
-buyDD = ST:CreateDropdown({Name="Предмет", Options={}, CurrentOption={}, Callback=function(o) S.AutoBuyItem=type(o)=="table" and o[1] or o end})
-ST:CreateButton({Name="Обновить список", Callback=function() local l=scanBuy(); if #l==0 then RS:Notify({Title="RapyScript", Content="Не найдено", Duration=2}) else buyDD:Refresh(l,true) end end})
-ST:CreateButton({Name="Сбросить (Все Buy)", Callback=function() S.AutoBuyItem=""; buyDD:Refresh(scanBuy(),true) end})
 
 -- 3. ДВИЖЕНИЕ
 local MT = W:CreateTab("Движение", 4483362458)
@@ -1096,7 +1036,7 @@ trk(R.RenderStepped:Connect(function()
     else for _,d in pairs(btD) do d.Text.Visible=false end end
 end))
 
--- ФОНОВЫЕ ЦИКЛЫ
+-- ФОНОВЫЕ ЦИКЛЫ (только авто-сундуки; AutoBuy убран)
 task.spawn(function()
     while not UNLOADED do
         task.wait(0.8)
@@ -1115,21 +1055,6 @@ task.spawn(function()
                     end
                 end)
             end
-        end
-        if S.AutoBuy then
-            pcall(function()
-                local flt = (S.AutoBuyItem or ""):lower()
-                for _,c in ipairs({LP:FindFirstChild("PlayerGui"), CG}) do
-                    if c then
-                        for _,o in ipairs(c:GetDescendants()) do
-                            if o:IsA("TextButton") and o.Visible and o.Active~=false then
-                                local txt=tostring(o.Text):lower()
-                                if (flt~="" and txt:find(flt)) or (flt=="" and (txt:find("buy") or txt:find("купить"))) then clickButton(o); task.wait(0.3) end
-                            end
-                        end
-                    end
-                end
-            end)
         end
     end
 end)
@@ -1175,7 +1100,6 @@ task.spawn(function()
             if tl:find("buy") or tl:find("pine") or tl:find("купить") or tl:find("ёлк") or tl:find("елк") then shopBtn = d end
         end
     end
-    if buyDD then local l = scanBuy(); if #l > 0 then pcall(function() buyDD:Refresh(l, true) end) end end
     pcall(function() stL:Set("Готово") end)
 end)
 
@@ -1193,7 +1117,6 @@ task.spawn(function()
                         if tl:find("buy") or tl:find("pine") or tl:find("купить") or tl:find("ёлк") or tl:find("елк") then shopBtn = d end
                     end
                 end
-                if buyDD then local l = scanBuy(); if #l > 0 then pcall(function() buyDD:Refresh(l, true) end) end end
                 pcall(function() stL:Set("Готово") end)
             end
         end
