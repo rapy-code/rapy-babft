@@ -614,14 +614,29 @@ pcall(function()
     while p and p:IsA("GuiObject") do p.Active = true; p = p.Parent end
 end)
 
+-- ===== ПОИСК ИМЕННО ОКНА RAYFIELD (ИСКЛЮЧАЯ НАШИ GUI) =====
 local function getAllRayfieldGuis()
     local list = {}
+    local exclude = {RapyHUD = true, RapyRButton = true, RapyErrorLog = true, RapyDiag = true}
     for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
         if c then
             for _, g in ipairs(c:GetChildren()) do
-                if g:IsA("ScreenGui") then
-                    local n = g.Name:lower()
-                    if n:find("rayfield") or n:find("rapyscript") or n:find("rapy") then
+                if g:IsA("ScreenGui") and not exclude[g.Name] then
+                    -- ищем внутри признаки окна Rayfield: текст "RapyScript" или вкладки "Фарм/Магазин"
+                    local isRayfield = false
+                    for _, d in ipairs(g:GetDescendants()) do
+                        if d:IsA("TextLabel") or d:IsA("TextButton") then
+                            local ok, t = pcall(function() return d.Text end)
+                            if ok and type(t) == "string" then
+                                local tl = t:lower()
+                                if tl:find("rapyscript") or tl:find("фарм") or tl:find("магазин") or tl:find("телепорты") or tl:find("визуал") then
+                                    isRayfield = true
+                                    break
+                                end
+                            end
+                        end
+                    end
+                    if isRayfield then
                         table.insert(list, g)
                     end
                 end
@@ -635,32 +650,79 @@ local function forceToggleRayfield()
     print("[RapyR] === Клик ===")
     print("[RapyR] RS=" .. tostring(RS) .. " type=" .. type(RS))
 
+    -- 1) Пробуем API Rayfield (разные методы)
     if RS then
-        if type(RS.Toggle) == "function" then
-            print("[RapyR] Зову RS:Toggle()")
-            local ok, err = pcall(function() RS:Toggle() end)
-            print("[RapyR] Toggle ok=" .. tostring(ok) .. " err=" .. tostring(err))
-            if ok then return end
-        else
-            print("[RapyR] RS.Toggle нет (type=" .. type(RS.Toggle) .. ")")
+        for _, m in ipairs({"Toggle", "Open", "Show", "SetOpen", "Close"}) do
+            if type(RS[m]) == "function" then
+                print("[RapyR] Зову RS:" .. m .. "()")
+                local ok, err = pcall(function() RS[m](RS) end)
+                print("[RapyR] " .. m .. " ok=" .. tostring(ok) .. " err=" .. tostring(err))
+                if ok then return end
+            end
         end
-
-        if type(RS.Open) == "function" then
-            print("[RapyR] Зову RS:Open()")
-            local ok, err = pcall(function() RS:Open() end)
-            print("[RapyR] Open ok=" .. tostring(ok) .. " err=" .. tostring(err))
-            if ok then return end
-        end
-
-        if type(RS.Show) == "function" then
-            print("[RapyR] Зову RS:Show()")
-            local ok, err = pcall(function() RS:Show() end)
-            print("[RapyR] Show ok=" .. tostring(ok) .. " err=" .. tostring(err))
-            if ok then return end
-        end
+        print("[RapyR] API методов нет, ищу окно вручную")
     else
         print("[RapyR] RS == nil!")
     end
+
+    -- 2) Ищем окно Rayfield
+    local guis = getAllRayfieldGuis()
+    print("[RapyR] GUI Rayfield найдено: " .. tostring(#guis))
+    if #guis > 0 then
+        for _, g in ipairs(guis) do
+            print("[RapyR] GUI: " .. g.Name .. " Enabled=" .. tostring(g.Enabled))
+
+            -- Ищем главный Frame окна (самый большой)
+            local mainFrame = nil
+            local bestArea = 0
+            for _, d in ipairs(g:GetDescendants()) do
+                if d:IsA("Frame") and d.Visible ~= nil then
+                    local area = d.Size.X.Offset * d.Size.Y.Offset
+                    if area > bestArea and area > 10000 then
+                        bestArea = area
+                        mainFrame = d
+                    end
+                end
+            end
+
+            if mainFrame then
+                mainFrame.Visible = not mainFrame.Visible
+                print("[RapyR] Переключён главный Frame: " .. tostring(mainFrame.Visible) .. " в " .. g.Name)
+            else
+                print("[RapyR] Главный Frame не найден в " .. g.Name .. " — пробую Enabled")
+                g.Enabled = not g.Enabled
+                print("[RapyR] Enabled=" .. tostring(g.Enabled) .. " в " .. g.Name)
+            end
+        end
+        return
+    end
+
+    -- 3) Fallback: ищем кнопку Show Rayfield
+    print("[RapyR] GUI нет, ищу кнопку Show Rayfield...")
+    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
+        if c then
+            for _, o in ipairs(c:GetDescendants()) do
+                if o:IsA("TextButton") or o:IsA("ImageButton") then
+                    local ok2, t = pcall(function() return o.Text end)
+                    if ok2 and type(t) == "string" then
+                        local tl = t:lower()
+                        if tl:find("show rayfield") or tl:find("hide rayfield")
+                        or tl:find("открыть rapyscript") or tl:find("скрыть rapyscript") then
+                            print("[RapyR] Жму: " .. t)
+                            o.Visible = true
+                            if o.Parent and o.Parent:IsA("GuiObject") then o.Parent.Visible = true end
+                            clickButton(o)
+                            task.wait(0.1)
+                            return
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    print("[RapyR] Ничего не найдено!")
+end
 
     local guis = getAllRayfieldGuis()
     print("[RapyR] GUI найдено: " .. tostring(#guis))
