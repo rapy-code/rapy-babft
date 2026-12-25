@@ -1,5 +1,5 @@
--- RapyScript v8.3 | BABFT FULL | TG: @mctirs_fnaf
-local V = "8.3"
+-- RapyScript v8.5 | BABFT FULL | TG: @mctirs_fnaf
+local V = "8.5"
 
 local RS = nil
 do
@@ -169,7 +169,7 @@ local _, fpsIcon, fpsIconLbl, hudFPS = makeHudItem(1, Color3.fromRGB(120, 90, 25
 fpsIconLbl.Text = "F"
 local _, pingIcon, pingIconLbl, hudPing = makeHudItem(2, Color3.fromRGB(255, 90, 120), Color3.fromRGB(235, 235, 245), "0 ms")
 pingIconLbl.Text = "P"
-local _, timeIcon, timeIconLbl, hudClock = makeHudItem(3, Color3.fromRGB(255, 150, 80), Color3.fromRGB(235, 235, 245), "00:00:00")
+local _, timeIcon, timeIconLbl, hudClock = makeHudItem(3, Color3.fromRGB(255, 150, 80), Color3.fromRGB(235, 235, 245), "00:00")
 timeIconLbl.Text = "T"
 
 local tpsPill = Instance.new("Frame")
@@ -223,7 +223,6 @@ tpsText.Parent = tpsPill
 -- ===== ПЕРЕМЕННЫЕ HUD =====
 local hudFpsCount, hudFpsTimer = 0, tick()
 local hudPingVal = 0
-local hudStartTime = tick()
 
 -- ===== SKELETON =====
 local skelBones = {
@@ -541,19 +540,27 @@ local function refGold() local g = readGold(); if g then S.Gold = g end end
 
 local W = RS:CreateWindow({ Name = "RapyScript", LoadingTitle = "RapyScript", LoadingSubtitle = "v"..V.." | TG: @mctirs_fnaf", KeySystem = false })
 
--- ===== СКРЫВАЕМ СТАРУЮ КНОПКУ "Открыть RapyScript" =====
+-- ===== СКРЫВАЕМ СТАРУЮ КНОПКУ "Show Rayfield" / "Открыть RapyScript" =====
 local function hideOldRapyBtn()
     for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
         if c then
             for _, o in ipairs(c:GetDescendants()) do
                 if o:IsA("TextButton") or o:IsA("ImageButton") or o:IsA("TextLabel") then
                     local ok, t = pcall(function() return o.Text end)
-                    if ok and type(t) == "string"
-                    and (t == "Открыть RapyScript" or t == "Скрыть RapyScript" or t == "Показать RapyScript" or t == "RapyScript Keybind") then
-                        o.Visible = false
-                        o.TextTransparency = 1
-                        o.BackgroundTransparency = 1
-                        pcall(function() o.Parent.Visible = false end)
+                    if ok and type(t) == "string" then
+                        local tl = t:lower()
+                        if tl:find("show rayfield") or tl:find("hide rayfield")
+                        or tl:find("открыть rapyscript") or tl:find("скрыть rapyscript")
+                        or tl:find("показать rapyscript") or tl:find("rapyscript keybind") then
+                            o.Visible = false
+                            o.TextTransparency = 1
+                            o.BackgroundTransparency = 1
+                            pcall(function()
+                                if o.Parent and o.Parent:IsA("GuiObject") then
+                                    o.Parent.Visible = false
+                                end
+                            end)
+                        end
                     end
                 end
             end
@@ -563,12 +570,12 @@ end
 
 task.spawn(function()
     while not UNLOADED do
-        task.wait(0.5)
+        task.wait(0.3)
         pcall(hideOldRapyBtn)
     end
 end)
 
--- ===== КРУГЛАЯ ЧЁРНАЯ КНОПКА "R" В TOPBAR (РЯДОМ С МАГАЗИНОМ ROBLOX) =====
+-- ===== КРУГЛАЯ ЧЁРНАЯ КНОПКА "R" В TOPBAR (УРОВЕНЬ И РАЗМЕР КАК ИКОНКИ ROBLOX) =====
 local rBtnGui = Instance.new("ScreenGui")
 rBtnGui.Name = "RapyRButton"
 rBtnGui.ResetOnSpawn = false
@@ -577,7 +584,7 @@ rBtnGui.Parent = CG
 
 local rBtn = Instance.new("TextButton")
 rBtn.Name = "RapyRBtn"
-rBtn.Size = UDim2.new(0, 36, 0, 36)
+rBtn.Size = UDim2.new(0, 36, 0, 36) -- как иконки TopBar
 rBtn.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
 rBtn.BackgroundTransparency = 0.1
 rBtn.BorderSizePixel = 0
@@ -587,6 +594,7 @@ rBtn.TextSize = 20
 rBtn.Font = Enum.Font.GothamBold
 rBtn.AutoButtonColor = true
 rBtn.Active = false
+-- ВАЖНО: уровень TopBar — Y=8, X=150 (правее магазина Roblox)
 rBtn.Position = UDim2.new(0, 150, 0, 8)
 rBtn.Parent = rBtnGui
 
@@ -600,23 +608,29 @@ rStroke.Thickness = 1.5
 rStroke.Transparency = 0.4
 rStroke.Parent = rBtn
 
+-- открытие / закрытие RapyScript
 rBtn.MouseButton1Click:Connect(function()
     pcall(function()
-        if RS and RS.Toggle then
-            RS:Toggle()
-        else
-            for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
-                if c then
-                    for _, g in ipairs(c:GetChildren()) do
-                        if g:IsA("ScreenGui") and (g.Name:find("Rayfield") or g.Name:find("RapyScript")) then
-                            for _, d in ipairs(g:GetDescendants()) do
-                                if d:IsA("TextButton") then
-                                    local ok, t = pcall(function() return d.Text end)
-                                    if ok and type(t) == "string" and t:find("RapyScript") then
-                                        clickButton(d)
-                                        break
-                                    end
-                                end
+        if RS then
+            if type(RS.Toggle) == "function" then RS:Toggle(); return end
+            if type(RS.Open) == "function" then RS:Open(); return end
+            if type(RS.Show) == "function" then RS:Show(); return end
+        end
+        -- fallback: жмём скрытую кнопку Show Rayfield
+        for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
+            if c then
+                for _, o in ipairs(c:GetDescendants()) do
+                    if o:IsA("TextButton") or o:IsA("ImageButton") then
+                        local ok, t = pcall(function() return o.Text end)
+                        if ok and type(t) == "string" then
+                            local tl = t:lower()
+                            if tl:find("show rayfield") or tl:find("hide rayfield")
+                            or tl:find("открыть rapyscript") or tl:find("скрыть rapyscript") then
+                                o.Visible = true
+                                if o.Parent and o.Parent:IsA("GuiObject") then o.Parent.Visible = true end
+                                clickButton(o)
+                                task.wait(0.1)
+                                return
                             end
                         end
                     end
@@ -1331,7 +1345,8 @@ trk(R.RenderStepped:Connect(function()
         end
         for p,d in pairs(btD) do if not seen[p] then d.Text.Visible=false; if not p.Parent then d.Text:Remove(); btD[p]=nil end end end
     else for _,d in pairs(btD) do d.Text.Visible=false end end
-    -- HUD UPDATE
+
+    -- HUD UPDATE (ВРЕМЯ С УСТРОЙСТВА)
     if S.HUD then
         hudGui.Enabled = true
         hudFpsCount = hudFpsCount + 1
@@ -1352,11 +1367,9 @@ trk(R.RenderStepped:Connect(function()
             hudPingVal = ping
             hudPing.Text = string.format("%d ms", hudPingVal)
 
-            local elapsed = tick() - hudStartTime
-            local hh = math.floor(elapsed / 3600)
-            local mm = math.floor((elapsed % 3600) / 60)
-            local ss = math.floor(elapsed % 60)
-            hudClock.Text = string.format("%02d:%02d:%02d", hh, mm, ss)
+            -- РЕАЛЬНОЕ ВРЕМЯ С УСТРОЙСТВА
+            local dt = os.date("*t")
+            hudClock.Text = string.format("%02d:%02d", dt.hour, dt.minute)
 
             local tps = 20
             pcall(function()
@@ -1416,6 +1429,13 @@ task.spawn(function()
     while not UNLOADED do
         task.wait(2)
         if S.AutoRejoin then pcall(function() if LP.Parent==nil or not game:IsLoaded() then task.wait(3); TP:Teleport(537413528, LP) end end) end
+    end
+end)
+
+task.spawn(function()
+    while not UNLOADED do
+        task.wait(0.3)
+        pcall(hideOldRapyBtn)
     end
 end)
 
