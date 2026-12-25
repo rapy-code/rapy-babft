@@ -77,18 +77,19 @@ local afkDestinations = {
     CFrame.new(-54.331871, -345.398346, 9488.60645, -0.98221302, 0, 0.187770084, 0, 1, 0, -0.187770084, 0, -0.98221302),
 }
 
--- ===== BEAUTIFUL HUD =====
+-- ===== BEAUTIFUL HUD (2 ROWS LIKE SCREENSHOT) =====
 local hudGui = Instance.new("ScreenGui")
 hudGui.Name = "RapyHUD"
 hudGui.ResetOnSpawn = false
 hudGui.IgnoreGuiInset = true
 hudGui.Parent = CG
 
+-- Верхняя строка (FPS/Ping/Time)
 local pill = Instance.new("Frame")
 pill.Name = "TopPill"
 pill.Size = UDim2.new(0, 0, 0, 34)
 pill.AutomaticSize = Enum.AutomaticSize.X
-pill.Position = UDim2.new(0.5, 0, 0, 14)
+pill.Position = UDim2.new(0.5, 0, 0, 12)
 pill.AnchorPoint = Vector2.new(0.5, 0)
 pill.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
 pill.BackgroundTransparency = 0.25
@@ -172,10 +173,10 @@ pingIconLbl.Text = "P"
 local _, timeIcon, timeIconLbl, hudClock = makeHudItem(3, Color3.fromRGB(255, 150, 80), Color3.fromRGB(235, 235, 245), "00:00:00")
 timeIconLbl.Text = "T"
 
--- ===== TPS PILL =====
+-- ===== TPS PILL (СТРОГО ПОД ВЕРХНИМ HUD) =====
 local tpsPill = Instance.new("Frame")
 tpsPill.Name = "TpsPill"
-tpsPill.Size = UDim2.new(0, 100, 0, 26)
+tpsPill.Size = UDim2.new(0, 100, 0, 28)
 tpsPill.Position = UDim2.new(0.5, 0, 0, 52)
 tpsPill.AnchorPoint = Vector2.new(0.5, 0)
 tpsPill.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
@@ -183,7 +184,7 @@ tpsPill.BackgroundTransparency = 0.25
 tpsPill.BorderSizePixel = 0
 tpsPill.Parent = hudGui
 local tpsCorner = Instance.new("UICorner")
-tpsCorner.CornerRadius = UDim.new(0, 13)
+tpsCorner.CornerRadius = UDim.new(0, 14)
 tpsCorner.Parent = tpsPill
 local tpsStroke = Instance.new("UIStroke")
 tpsStroke.Color = Color3.fromRGB(60, 60, 70)
@@ -221,9 +222,46 @@ tpsText.Font = Enum.Font.GothamMedium
 tpsText.TextXAlignment = Enum.TextXAlignment.Left
 tpsText.Parent = tpsPill
 
-local hudFpsCount, hudFpsTimer = 0, tick()
-local hudPingVal = 0
-local hudStartTime = tick()
+-- ===== МАЛЕНЬКАЯ ЧЁРНАЯ КРУГЛАЯ КНОПКА (СТРЕЛКА ВВЕРХ, КАК В ЧАТЕ ROBLOX) =====
+local chatToggle = Instance.new("TextButton")
+chatToggle.Name = "RapyChatMiniBtn"
+chatToggle.Size = UDim2.new(0, 34, 0, 34)
+chatToggle.Position = UDim2.new(0, 10, 0.5, -17)
+chatToggle.AnchorPoint = Vector2.new(0, 0.5)
+chatToggle.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+chatToggle.BackgroundTransparency = 0.15
+chatToggle.BorderSizePixel = 0
+chatToggle.AutoButtonColor = true
+chatToggle.Text = "▲"
+chatToggle.TextColor3 = Color3.fromRGB(235, 235, 245)
+chatToggle.TextSize = 16
+chatToggle.Font = Enum.Font.GothamBold
+chatToggle.Parent = hudGui
+
+local chatToggleCorner = Instance.new("UICorner")
+chatToggleCorner.CornerRadius = UDim.new(1, 0)
+chatToggleCorner.Parent = chatToggle
+
+local chatToggleStroke = Instance.new("UIStroke")
+chatToggleStroke.Color = Color3.fromRGB(80, 80, 95)
+chatToggleStroke.Thickness = 1
+chatToggleStroke.Transparency = 0.25
+chatToggleStroke.Parent = chatToggle
+
+local chatOpen = false
+local function updateChatToggle()
+    chatToggle.Text = chatOpen and "▼" or "▲"
+    pcall(function()
+        local chatMain = ReplicatedStorage:FindFirstChild("Chat") or LP:FindFirstChild("PlayerGui"):FindFirstChild("Chat")
+        -- просто скрываем/показываем стандартный чат через SetCoreGuiEnabled
+        SG:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, not chatOpen)
+    end)
+end
+
+chatToggle.MouseButton1Click:Connect(function()
+    chatOpen = not chatOpen
+    updateChatToggle()
+end)
 
 -- ===== SKELETON BONES =====
 local skelBones = {
@@ -579,7 +617,7 @@ local function refGold() local g = readGold(); if g then S.Gold = g end end
 
 local W = RS:CreateWindow({ Name = "RapyScript", LoadingTitle = "RapyScript", LoadingSubtitle = "v"..V.." | TG: @mctirs_fnaf", KeySystem = false })
 
--- ===== RAYFIELD BUTTON FIX: КРУГЛАЯ КНОПКА СЛЕВА =====
+-- ===== RAYFIELD BUTTON FIX + ПОЗИЦИЯ СТРОГО ПОД TPS =====
 local function fixRayfieldButton()
     for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
         if c then
@@ -588,13 +626,11 @@ local function fixRayfieldButton()
                     local ok, t = pcall(function() return o.Text end)
                     if ok and type(t) == "string" then
                         if t == "Rayfield Keybind" then o.Text = "RapyScript Keybind"
-                        elseif t == "Show Rayfield" then o.Text = ""
-                        elseif t == "Hide Rayfield" then o.Text = ""
-                        elseif t == "Show RapyScript" then o.Text = ""
-                        elseif t == "Hide RapyScript" then o.Text = ""
-                        elseif t == "Открыть RapyScript" then o.Text = ""
-                        elseif t == "Скрыть RapyScript" then o.Text = ""
-                        elseif t:find("Rayfield") then o.Text = ""
+                        elseif t == "Show Rayfield" then o.Text = "Открыть RapyScript"
+                        elseif t == "Hide Rayfield" then o.Text = "Скрыть RapyScript"
+                        elseif t == "Show RapyScript" then o.Text = "Открыть RapyScript"
+                        elseif t == "Hide RapyScript" then o.Text = "Скрыть RapyScript"
+                        elseif t:find("Rayfield") then o.Text = t:gsub("Rayfield", "RapyScript")
                         elseif t:lower() == "button" then o.Visible = false; o.TextTransparency = 1 end
                     end
                 end
@@ -603,8 +639,7 @@ local function fixRayfieldButton()
             for _, o in ipairs(c:GetDescendants()) do
                 if o:IsA("TextButton") or o:IsA("ImageButton") then
                     local ok, t = pcall(function() return o.Text end)
-                    local isShow = ok and type(t) == "string" and (t == "Show RapyScript" or t == "Hide RapyScript" or t == "Открыть RapyScript" or t == "Скрыть RapyScript" or t == "RapyScript Keybind")
-                    if isShow then
+                    if ok and type(t) == "string" and (t == "Открыть RapyScript" or t == "Скрыть RapyScript" or t == "RapyScript Keybind") then
                         local target = o
                         local p = o.Parent
                         if p and p:IsA("Frame") then
@@ -617,37 +652,15 @@ local function fixRayfieldButton()
                             if d:IsA("UIListLayout") then pcall(function() d.Enabled = false end) end
                         end
                         pcall(function()
-                            target.AnchorPoint = Vector2.new(0, 0)
-                            target.Position = UDim2.new(0, 14, 0, 86)
-                            target.Size = UDim2.new(0, 36, 0, 36)
-                            target.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
-                            target.BackgroundTransparency = 0.15
-                            target.Text = ""
+                            target.AnchorPoint = Vector2.new(0.5, 0)
+                            target.Position = UDim2.new(0.5, 0, 0, 92)
                             target.AutomaticSize = Enum.AutomaticSize.None
                         end)
-                        local corner = target:FindFirstChildOfClass("UICorner")
-                        if not corner then corner = Instance.new("UICorner"); corner.Parent = target end
-                        pcall(function() corner.CornerRadius = UDim.new(1, 0) end)
-                        local stroke = target:FindFirstChildOfClass("UIStroke")
-                        if not stroke then stroke = Instance.new("UIStroke"); stroke.Parent = target end
-                        pcall(function()
-                            stroke.Color = Color3.fromRGB(80, 80, 90)
-                            stroke.Thickness = 1
-                            stroke.Transparency = 0.3
-                        end)
-                        -- иконка-точка внутри, чтобы было похоже на кнопку
-                        if not target:FindFirstChild("RapyDot") then
-                            local dot = Instance.new("Frame")
-                            dot.Name = "RapyDot"
-                            dot.Size = UDim2.new(0, 10, 0, 10)
-                            dot.Position = UDim2.new(0.5, -5, 0.5, -5)
-                            dot.BackgroundColor3 = Color3.fromRGB(255, 100, 200)
-                            dot.BackgroundTransparency = 0.1
-                            dot.BorderSizePixel = 0
-                            dot.Parent = target
-                            local dc = Instance.new("UICorner")
-                            dc.CornerRadius = UDim.new(1, 0)
-                            dc.Parent = dot
+                        if target ~= o then
+                            pcall(function()
+                                o.AnchorPoint = Vector2.new(0.5, 0)
+                                o.Position = UDim2.new(0.5, 0, 0, 0)
+                            end)
                         end
                     end
                 end
@@ -1547,4 +1560,4 @@ task.spawn(function()
     end
 end)
 
-RS:Notify({Title="RapyScript", Content="Обновление "..V.." - загружен. TG: @mctirs_fnaf", Duration: 5})
+RS:Notify({Title="RapyScript", Content="Обновление "..V.." - загружен. TG: @mctirs_fnaf", Duration=5})
