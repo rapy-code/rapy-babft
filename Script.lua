@@ -1,5 +1,5 @@
--- RapyScript v7.6 | BABFT FULL | TG: @mctirs_fnaf
-local V = "7.6"
+-- RapyScript v7.8 | BABFT FULL | TG: @mctirs_fnaf
+local V = "7.8"
 
 local RS = nil
 do
@@ -580,39 +580,61 @@ local function refGold() local g = readGold(); if g then S.Gold = g end end
 local W = RS:CreateWindow({ Name = "RapyScript", LoadingTitle = "RapyScript", LoadingSubtitle = "v"..V.." | TG: @mctirs_fnaf", KeySystem = false })
 
 -- ===== RAYFIELD BUTTON FIX + SHOW BELOW TPS =====
-task.spawn(function()
-    for _ = 1, 60 do
-        task.wait(0.5); if UNLOADED then break end
-        pcall(function()
-            for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
-                if c then
-                    for _, o in ipairs(c:GetDescendants()) do
-                        if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
-                            local ok, t = pcall(function() return o.Text end)
-                            if ok and type(t)=="string" then
-                                if t=="Rayfield Keybind" then o.Text="RapyScript Keybind"
-                                elseif t=="Show Rayfield" then o.Text="Show RapyScript"
-                                elseif t=="Hide Rayfield" then o.Text="Hide RapyScript"
-                                elseif t:find("Rayfield") then o.Text=t:gsub("Rayfield","RapyScript")
-                                elseif t:lower()=="button" then o.Visible=false; o.TextTransparency=1 end
+local function fixRayfieldButton()
+    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
+        if c then
+            for _, o in ipairs(c:GetDescendants()) do
+                if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
+                    local ok, t = pcall(function() return o.Text end)
+                    if ok and type(t) == "string" then
+                        if t == "Rayfield Keybind" then o.Text = "RapyScript Keybind"
+                        elseif t == "Show Rayfield" then o.Text = "Открыть RapyScript"
+                        elseif t == "Hide Rayfield" then o.Text = "Скрыть RapyScript"
+                        elseif t == "Show RapyScript" then o.Text = "Открыть RapyScript"
+                        elseif t == "Hide RapyScript" then o.Text = "Скрыть RapyScript"
+                        elseif t:find("Rayfield") then o.Text = t:gsub("Rayfield", "RapyScript")
+                        elseif t:lower() == "button" then o.Visible = false; o.TextTransparency = 1 end
+                    end
+                end
+            end
+
+            for _, o in ipairs(c:GetDescendants()) do
+                if o:IsA("TextButton") or o:IsA("ImageButton") then
+                    local ok, t = pcall(function() return o.Text end)
+                    if ok and type(t) == "string" and (t == "Открыть RapyScript" or t == "Скрыть RapyScript" or t == "RapyScript Keybind") then
+                        local target = o
+                        local p = o.Parent
+                        if p and p:IsA("Frame") then
+                            local sz = p.Size
+                            if sz.X.Offset <= 260 and sz.Y.Offset <= 80 then
+                                target = p
                             end
                         end
-                    end
-                    for _, o in ipairs(c:GetDescendants()) do
-                        if (o:IsA("TextButton") or o:IsA("ImageButton")) then
-                            local ok, t = pcall(function() return o.Text end)
-                            if ok and type(t)=="string" and (t=="Show RapyScript" or t=="Hide RapyScript" or t=="RapyScript Keybind") then
-                                local target = o.Parent and o.Parent:IsA("Frame") and o.Parent or o
-                                pcall(function()
-                                    target.AnchorPoint = Vector2.new(0.5, 0)
-                                    target.Position = UDim2.new(0.5, 0, 0, 96)
-                                end)
-                            end
+                        for _, d in ipairs(target:GetDescendants()) do
+                            if d:IsA("UIListLayout") then pcall(function() d.Enabled = false end) end
+                        end
+                        pcall(function()
+                            target.AnchorPoint = Vector2.new(0.5, 0)
+                            target.Position = UDim2.new(0.5, 0, 0, 96)
+                            target.AutomaticSize = Enum.AutomaticSize.None
+                        end)
+                        if target ~= o then
+                            pcall(function()
+                                o.AnchorPoint = Vector2.new(0.5, 0)
+                                o.Position = UDim2.new(0.5, 0, 0, 0)
+                            end)
                         end
                     end
                 end
             end
-        end)
+        end
+    end
+end
+
+task.spawn(function()
+    for _ = 1, 120 do
+        task.wait(0.5); if UNLOADED then break end
+        pcall(fixRayfieldButton)
     end
 end)
 
@@ -1446,6 +1468,13 @@ task.spawn(function()
     while not UNLOADED do
         task.wait(2)
         if S.AutoRejoin then pcall(function() if LP.Parent==nil or not game:IsLoaded() then task.wait(3); TP:Teleport(537413528, LP) end end) end
+    end
+end)
+
+task.spawn(function()
+    while not UNLOADED do
+        task.wait(0.5)
+        pcall(fixRayfieldButton)
     end
 end)
 
