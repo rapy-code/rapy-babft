@@ -56,13 +56,24 @@ local C, UNLOADED = {}, false
 local function trk(x) table.insert(C, x); return x end
 local espO, chD, btD = {}, {}, {}
 local shopGui, shopBox, shopBtn, buyDD, shopBtns = nil, nil, nil, nil, {}
-local farmTh, farmCF, farmWas = nil, nil, false
 local specConn, selP, selQ, qRun = nil, nil, nil, false
 local cTh, cConn, cPool, cCnt = nil, nil, {}, {h=0,b=0,y=0,p=0}
 local goodCF, chCD = nil, {}
 local wwPart, bBV, bRoot, cham = nil, nil, nil, nil
 local fpsList, origShadows = {}, L.GlobalShadows
 local UI = {}
+
+-- ===== AFK FARM STATE =====
+local afkRunning = false
+local afkThread = nil
+local afkGravityNormal = workspace.Gravity
+local afkSpeed = 375
+local afkTween = nil
+local afkDestinations = {
+    CFrame.new(-43.6134491, 62.1137619, 672.744934, -0.999842644, -0.00183729955, 0.017645346, 0, 0.994622767, 0.103564225, -0.0177407414, 0.103547923, -0.994466245),
+    CFrame.new(-60.1504707, 97.4659729, 8767.91406, -0.99889338, 0.000705028593, 0.0470264405, 0, 0.999887645, -0.0149902813, -0.047031723, -0.0149736926, -0.998781145),
+    CFrame.new(-54.331871, -345.398346, 9488.60645, -0.98221302, 0, 0.187770084, 0, 1, 0, -0.187770084, 0, -0.98221302),
+}
 
 local pineGui = nil
 local function findPineGui()
@@ -176,17 +187,7 @@ setAuto(S.AutoRun)
 
 local function HRP() local c = LP.Character; return c and c:FindFirstChild("HumanoidRootPart") end
 local function HUM() local c = LP.Character; return c and c:FindFirstChildOfClass("Humanoid") end
-local function backOnce()
-    if not farmCF then return end
-    local t = farmCF
-    task.spawn(function()
-        for _ = 1, 100 do
-            local h = HRP()
-            if h then pcall(function() h.CFrame = t end) return end
-            task.wait(0.1)
-        end
-    end)
-end
+
 local function isOurs(n) return n and (n=="RapyScript" or n=="Rayfield" or n:find("Rapy")~=nil or n:find("Rayfield")~=nil) end
 
 local function findShop()
@@ -195,18 +196,16 @@ local function findShop()
             for _, g in ipairs(c:GetChildren()) do
                 if g:IsA("ScreenGui") and not isOurs(g.Name) then
                     local gn = g.Name:lower()
-                    if not (gn:find("scarab") or gn:find("autofarm")) then
-                        if gn:find("shop") or gn:find("store") or gn:find("магаз") then return g end
-                        local hasShopText, hasTextBox = false, false
-                        for _, d in ipairs(g:GetDescendants()) do
-                            if d:IsA("TextBox") then hasTextBox = true end
-                            if d:IsA("TextLabel") or d:IsA("TextButton") then
-                                local t = tostring(d.Text):lower()
-                                if t:find("pinetree") or t:find("pine tree") or t:find("buy pine") or t:find("ёлки") or t:find("елки") or t:find("shop") or t:find("магазин") or t:find("купить") then hasShopText = true end
-                            end
+                    if gn:find("shop") or gn:find("store") or gn:find("магаз") then return g end
+                    local hasShopText, hasTextBox = false, false
+                    for _, d in ipairs(g:GetDescendants()) do
+                        if d:IsA("TextBox") then hasTextBox = true end
+                        if d:IsA("TextLabel") or d:IsA("TextButton") then
+                            local t = tostring(d.Text):lower()
+                            if t:find("pinetree") or t:find("pine tree") or t:find("buy pine") or t:find("ёлки") or t:find("елки") or t:find("shop") or t:find("магазин") or t:find("купить") then hasShopText = true end
                         end
-                        if hasShopText and hasTextBox then return g end
                     end
+                    if hasShopText and hasTextBox then return g end
                 end
             end
         end
@@ -260,6 +259,11 @@ end
 local function unload()
     if UNLOADED then return end
     UNLOADED = true
+    -- AFK farm cleanup
+    afkRunning = false
+    if afkThread then pcall(function() task.cancel(afkThread) end); afkThread = nil end
+    pcall(function() workspace.Gravity = afkGravityNormal end)
+    if afkTween then pcall(function() afkTween:Cancel() end); afkTween = nil end
     for _, x in ipairs(C) do pcall(function() x:Disconnect() end) end
     C = {}
     for _, list in pairs({espO, chD, btD}) do for _, d in pairs(list) do for _, o in pairs(d) do pcall(function() o:Remove() end) end end end
@@ -293,23 +297,14 @@ local function readGold()
             for _, vn in ipairs({"gold","Gold","GoldValue","Wood","wood"}) do
                 local v = df:FindFirstChild(vn)
                 if v and (v:IsA("IntValue") or v:IsA("NumberValue")) then f = math.floor(v.Value); return end
-                if v and v:IsA("StringValue") then f = math.floor(tonumber(v.Value) or 0); return end
             end
             for _, d in ipairs(df:GetDescendants()) do
                 if d:IsA("IntValue") or d:IsA("NumberValue") then
                     local nl = d.Name:lower()
                     if nl:find("gold") or nl:find("wood") then f = math.floor(d.Value); return end
-                elseif d:IsA("StringValue") then
-                    local nl = d.Name:lower()
-                    if nl:find("gold") or nl:find("wood") then f = math.floor(tonumber(d.Value) or 0); return end
                 end
             end
         end
-    end)
-    if f then return f end
-    pcall(function()
-        local a = LP:GetAttribute("gold") or LP:GetAttribute("Gold")
-        if a then f = math.floor(a); return end
     end)
     if f then return f end
     pcall(function()
@@ -319,9 +314,6 @@ local function readGold()
                 if v:IsA("IntValue") or v:IsA("NumberValue") then
                     local nl = v.Name:lower()
                     if nl:find("gold") or nl:find("coin") or nl:find("money") or nl:find("wood") then f=math.floor(v.Value); return end
-                elseif v:IsA("StringValue") then
-                    local nl = v.Name:lower()
-                    if nl:find("gold") or nl:find("coin") or nl:find("money") or nl:find("wood") then f=math.floor(tonumber(v.Value) or 0); return end
                 end
             end
         end
@@ -356,221 +348,159 @@ task.spawn(function()
     end
 end)
 
--- 1. ФАРМ (Scarab — инлайн, в фоне)
+-- 1. ФАРМ (AFK)
 local FT = W:CreateTab("Фарм", 4483362458)
 local fSt, fCnt = FT:CreateLabel("Статус: выкл"), FT:CreateLabel("Забегов: 0")
-local farmOn = false
-local goldHistory = {}
-local goldPerHour = 0
-local lastGold = nil
-local lastGoldTime = 0
-local goldLbl = nil
 
-local Scarab = {}
-do
-    local TweenService = game:GetService("TweenService")
-    local RunService = game:GetService("RunService")
-    local Players = game:GetService("Players")
-    local VirtualInputManager = game:GetService("VirtualInputManager")
-
-    local player = Players.LocalPlayer
-    local gravityNormal = workspace.Gravity
-    local isRunning = false
-    local speed = 375
-    local currentTween = nil
-
-    local destinations = {
-        CFrame.new(-43.6134491, 62.1137619, 672.744934, -0.999842644, -0.00183729955, 0.017645346, 0, 0.994622767, 0.103564225, -0.0177407414, 0.103547923, -0.994466245),
-        CFrame.new(-60.1504707, 97.4659729, 8767.91406, -0.99889338, 0.000705028593, 0.0470264405, 0, 0.999887645, -0.0149902813, -0.047031723, -0.0149736926, -0.998781145),
-        CFrame.new(-54.331871, -345.398346, 9488.60645, -0.98221302, 0, 0.187770084, 0, 1, 0, -0.187770084, 0, -0.98221302),
-    }
-
-    local screenGui = Instance.new("ScreenGui", game.CoreGui)
-    screenGui.Name = "ScarabAutoFarmUI"
-    screenGui.ResetOnSpawn = false
-    screenGui.Enabled = false
-
-    local menu = Instance.new("Frame")
-    menu.Size = UDim2.fromScale(0.2, 0.2)
-    menu.Position = UDim2.fromScale(0.4, 0.4)
-    menu.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-    menu.BorderSizePixel = 0
-    menu.Active = true
-    menu.Draggable = true
-    menu.Parent = screenGui
-
-    local close = Instance.new("TextButton")
-    close.Size = UDim2.fromScale(0.15, 0.25)
-    close.Position = UDim2.fromScale(0.82, 0.02)
-    close.Text = "X"
-    close.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
-    close.TextColor3 = Color3.new(1, 1, 1)
-    close.Parent = menu
-
-    local toggle = Instance.new("TextButton")
-    toggle.Size = UDim2.fromScale(0.8, 0.5)
-    toggle.Position = UDim2.fromScale(0.1, 0.4)
-    toggle.Text = "AutoFarm + AntiAfk"
-    toggle.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
-    toggle.TextColor3 = Color3.new(1, 1, 1)
-    toggle.Parent = menu
-
-    close.MouseButton1Click:Connect(function()
-        isRunning = false
-        workspace.Gravity = gravityNormal
-        if currentTween then currentTween:Cancel() end
-        screenGui:Destroy()
-    end)
-
-    local function moveTo(targetCFrame, setGravity)
-        local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-        if not root then return end
-        local distance = (root.Position - targetCFrame.Position).Magnitude
-        local duration = distance / speed
-        currentTween = TweenService:Create(root, TweenInfo.new(duration, Enum.EasingStyle.Linear), {CFrame = targetCFrame})
-        currentTween:Play()
-        local reached = false
-        currentTween.Completed:Connect(function() reached = true end)
-        if setGravity then workspace.Gravity = gravityNormal else workspace.Gravity = 0 end
-        while not reached and isRunning do RunService.Heartbeat:Wait() end
-    end
-
-    task.spawn(function()
-        while true do
-            task.wait(10)
-            if isRunning then
-                VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.K, false, game)
-                VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.K, false, game)
-            end
-        end
-    end)
-
-    local function autoFarmLoop()
-        while isRunning do
-            local char = player.Character or player.CharacterAdded:Wait()
-            local root = char:WaitForChild("HumanoidRootPart", 5)
-            if not root then return end
-            for i, cf in ipairs(destinations) do
-                if not isRunning then return end
-                moveTo(cf, i == #destinations)
-            end
-            repeat wait(1) until player.CharacterAdded:Wait()
-        end
-    end
-
-    toggle.MouseButton1Click:Connect(function()
-        isRunning = not isRunning
-        if not isRunning then
-            toggle.Text = "AutoFarm + AntiAfk"
-            workspace.Gravity = gravityNormal
-            if currentTween then currentTween:Cancel() end
-        else
-            toggle.Text = "Stop AutoFarm"
-            task.spawn(autoFarmLoop)
-        end
-    end)
-
-    player.CharacterAdded:Connect(function()
-        if isRunning then task.spawn(autoFarmLoop) end
-    end)
-
-    player.CharacterAdded:Connect(function()
-        if isRunning then
-            local char = player.Character or player.CharacterAdded:Wait()
-            local root = char:WaitForChild("HumanoidRootPart", 5)
-            if root then
-                wait(1)
-                moveTo(destinations[1], false)
-                task.spawn(autoFarmLoop)
-            end
-        end
-    end)
-
-    Scarab.start = function()
-        if not isRunning then
-            isRunning = true
-            toggle.Text = "Stop AutoFarm"
-            task.spawn(autoFarmLoop)
-        end
-    end
-    Scarab.stop = function()
-        if isRunning then
-            isRunning = false
-            toggle.Text = "AutoFarm + AntiAfk"
-            workspace.Gravity = gravityNormal
-            if currentTween then currentTween:Cancel() end
-        end
-    end
-    Scarab.isRunning = function() return isRunning end
-    Scarab.showGui = function() screenGui.Enabled = true end
-    Scarab.hideGui = function() screenGui.Enabled = false end
-    Scarab.destroy = function()
-        isRunning = false
-        workspace.Gravity = gravityNormal
-        if currentTween then currentTween:Cancel() end
-        pcall(function() screenGui:Destroy() end)
+local function afkMoveTo(targetCFrame, setGravity)
+    local char = LP.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    local distance = (root.Position - targetCFrame.Position).Magnitude
+    local duration = distance / afkSpeed
+    if afkTween then afkTween:Cancel() end
+    afkTween = T:Create(root, TweenInfo.new(duration, Enum.EasingStyle.Linear), {CFrame = targetCFrame})
+    afkTween:Play()
+    local reached = false
+    afkTween.Completed:Connect(function() reached = true end)
+    if setGravity then workspace.Gravity = afkGravityNormal else workspace.Gravity = 0 end
+    while not reached and afkRunning and not UNLOADED do
+        R.Heartbeat:Wait()
     end
 end
 
-local function updateGoldCounter()
-    local g = readGold()
-    if g == nil then return end
-    local now = tick()
-    if lastGold ~= nil and now > lastGoldTime then
-        local dt = now - lastGoldTime
-        local dg = g - lastGold
-        if dt > 0 and dg > 0 then
-            table.insert(goldHistory, {t = now, g = g})
-            while #goldHistory > 0 and now - goldHistory[1].t > 3600 do
-                table.remove(goldHistory, 1)
-            end
-            if #goldHistory >= 2 then
-                local first = goldHistory[1]
-                local span = now - first.t
-                if span > 0 then
-                    goldPerHour = math.floor((g - first.g) / span * 3600)
-                end
-            end
+local function afkLoop()
+    while afkRunning and not UNLOADED do
+        local char = LP.Character or LP.CharacterAdded:Wait()
+        local root = char:WaitForChild("HumanoidRootPart", 5)
+        if not root then break end
+        for i, cf in ipairs(afkDestinations) do
+            if not afkRunning or UNLOADED then return end
+            afkMoveTo(cf, i == #afkDestinations)
+        end
+        if afkRunning and not UNLOADED then
+            LP.CharacterAdded:Wait()
+            task.wait(1)
         end
     end
-    lastGold = g
-    lastGoldTime = now
 end
 
-UI.Farm = FT:CreateToggle({Name="АФК Фарм вкл", CurrentValue=false, Callback=function(v)
-    farmOn = v
+local function afkSetState(v)
     S.Farm = v
+    afkRunning = v
     if v then
-        Scarab.start()
-        Scarab.hideGui()
-        pcall(function() fSt:Set("Работает (Scarab)") end)
+        if afkThread then task.cancel(afkThread) end
+        fSt:Set("AFK фарм работает...")
+        afkThread = task.spawn(afkLoop)
     else
-        Scarab.stop()
-        pcall(function() fSt:Set("Выкл") end)
+        if afkThread then task.cancel(afkThread); afkThread = nil end
+        workspace.Gravity = afkGravityNormal
+        if afkTween then pcall(function() afkTween:Cancel() end); afkTween = nil end
+        fSt:Set("Выкл")
+    end
+end
+
+UI.Farm = FT:CreateToggle({Name="Автофарм (AFK)", CurrentValue=false, Callback=function(v)
+    afkSetState(v)
+end})
+FT:CreateSlider({Name="Задержка стадий", Range={0.1,1}, Increment=0.05, Suffix="с", CurrentValue=0.25, Callback=function(v) S.StageDelay=v end})
+FT:CreateSlider({Name="Задержка сундука", Range={0.5,3}, Increment=0.1, Suffix="с", CurrentValue=1, Callback=function(v) S.ChestDelay=v end})
+FT:CreateSlider({Name="Ожидание смерти", Range={1,5}, Increment=0.5, Suffix="с", CurrentValue=2, Callback=function(v) S.WaitDeath=v end})
+FT:CreateToggle({Name="Авто-респавн", CurrentValue=true, Callback=function(v) S.AutoRespawn=v end})
+FT:CreateButton({Name="Сбросить статистику", Callback=function() S.Runs=0; fCnt:Set("Забегов: 0") end})
+FT:CreateDivider(); FT:CreateSection("Авто-сундуки")
+UI.AutoChest = FT:CreateToggle({Name="Авто-сундуки", CurrentValue=false, Callback=function(v) S.AutoChest=v end})
+FT:CreateButton({Name="Собрать сундуки", Callback=function()
+    local hr = HRP(); if not hr then return end
+    local n = 0
+    for _, d in ipairs(workspace:GetDescendants()) do
+        if d:IsA("ProximityPrompt") and d.Enabled then
+            local pn = (d.Parent and d.Parent.Name or ""):lower()
+            if pn:find("chest") or pn:find("reward") or pn:find("crate") then pcall(function() fireproximityprompt(d); n=n+1 end) end
+        elseif d:IsA("BasePart") and d.Name=="Trigger" then
+            local pn = (d.Parent and d.Parent.Name or ""):lower()
+            if pn:find("chest") or pn:find("reward") then pcall(function() firetouchinterest(hr,d,0); task.wait(0.05); firetouchinterest(hr,d,1); n=n+1 end) end
+        end
+    end
+    RS:Notify({Title="RapyScript", Content="Сундуков: "..n, Duration=2})
+end})
+FT:CreateDivider(); FT:CreateSection("Фарм конфет")
+local cSt, cH, cC = FT:CreateLabel("Выкл"), FT:CreateLabel("Домов: 0"), FT:CreateLabel("Конфет: 0")
+local function cForce(p)
+    if cPool[p] then return end
+    cPool[p] = R.Heartbeat:Connect(function()
+        if not S.Candy or not p or not p.Parent then if cPool[p] then cPool[p]:Disconnect(); cPool[p]=nil end; return end
+        local h = HRP()
+        if h then p.CFrame=h.CFrame; p.Size=Vector3.new(10,10,10); p.CanCollide=false; p.Transparency=1 end
+    end)
+end
+local function cFarm()
+    local hs = workspace:FindFirstChild("Houses"); if not hs then return end
+    for _, d in ipairs(hs:GetDescendants()) do
+        if d.Name=="DoorInnerTouch" and d:IsA("BasePart") and not d:GetAttribute("Forced") then cCnt.h=cCnt.h+1; cForce(d); d:SetAttribute("Forced", true) end
+        if d.Name=="GiantHand" then pcall(function() d:Destroy() end) end
+    end
+    cH:Set("Домов: "..cCnt.h)
+end
+FT:CreateToggle({Name="Фарм конфет", CurrentValue=false, Callback=function(v)
+    S.Candy = v
+    if v then
+        if cTh then task.cancel(cTh) end
+        if cConn then cConn:Disconnect() end
+        local hs = workspace:FindFirstChild("Houses")
+        if not hs then RS:Notify({Title="RapyScript", Content="Нет Houses", Duration=3}); S.Candy=false; return end
+        cConn = trk(hs.ChildAdded:Connect(function() if S.Candy then task.wait(0.3); cFarm() end end))
+        cTh = task.spawn(function()
+            while S.Candy and not UNLOADED do
+                pcall(function()
+                    cFarm()
+                    local dt = LP:FindFirstChild("Data")
+                    if dt then
+                        local b,o,p = dt:FindFirstChild("CandyBlue"), dt:FindFirstChild("CandyOrange"), dt:FindFirstChild("CandyPurple")
+                        if b then cCnt.b=b.Value end; if o then cCnt.y=o.Value end; if p then cCnt.p=p.Value end
+                        cC:Set(string.format("Конфет: %d (%d/%d/%d)", cCnt.b+cCnt.y+cCnt.p, cCnt.b,cCnt.y,cCnt.p))
+                    end
+                end)
+                task.wait(1)
+            end
+        end)
+        cSt:Set("Работает...")
+    else
+        if cTh then task.cancel(cTh); cTh=nil end
+        if cConn then cConn:Disconnect(); cConn=nil end
+        for _, cn in pairs(cPool) do pcall(function() cn:Disconnect() end) end
+        cPool={}; cSt:Set("Выкл")
     end
 end})
+FT:CreateToggle({Name="Скрывать Backpack", CurrentValue=false, Callback=function(v) S.HideUI=v; pcall(function() SG:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, not v) end) end})
+FT:CreateToggle({Name="Anti-AFK", CurrentValue=true, Callback=function(v) S.AntiAFK=v end})
 
-FT:CreateSlider({Name="Задержка сундука", Range={0.5,3}, Increment=0.1, Suffix="с", CurrentValue=1.0, Callback=function(v) S.ChestDelay=v end})
-FT:CreateSlider({Name="Ожидание смерти", Range={1,5}, Increment=0.5, Suffix="с", CurrentValue=2.0, Callback=function(v) S.WaitDeath=v end})
-FT:CreateToggle({Name="Авто-респавн", CurrentValue=true, Callback=function(v) S.AutoRespawn=v end})
-FT:CreateButton({Name="Сбросить статистику", Callback=function() S.Runs=0; pcall(function() fCnt:Set("Забегов: 0") end) end})
-
-FT:CreateDivider(); FT:CreateSection("Счётчик голды")
-goldLbl = FT:CreateLabel("Голда/час: 0")
-FT:CreateButton({Name="Сбросить счётчик", Callback=function()
-    goldHistory = {}; goldPerHour = 0; lastGold = nil; lastGoldTime = 0
-    pcall(function() goldLbl:Set("Голда/час: 0") end)
-end})
-
+-- AFK Anti-AFK клавиша K (VirtualInputManager)
+local VIM = game:GetService("VirtualInputManager")
 task.spawn(function()
     while not UNLOADED do
-        task.wait(2)
-        updateGoldCounter()
-        pcall(function() goldLbl:Set("Голда/час: " .. goldPerHour) end)
+        task.wait(10)
+        if afkRunning and not UNLOADED then
+            pcall(function()
+                VIM:SendKeyEvent(true, Enum.KeyCode.K, false, game)
+                VIM:SendKeyEvent(false, Enum.KeyCode.K, false, game)
+            end)
+        end
     end
 end)
 
--- 2. МАГАЗИН (старый блок)
+-- Респавн во время AFK-фарма — перезапуск цикла
+trk(LP.CharacterAdded:Connect(function()
+    if afkRunning and not UNLOADED then
+        task.wait(1)
+        if afkRunning and afkThread then
+            pcall(function() task.cancel(afkThread) end)
+            afkThread = task.spawn(afkLoop)
+        end
+    end
+end))
+
+-- 2. МАГАЗИН
 local ST = W:CreateTab("Магазин", 4483362458)
 local stL, pL, cL, gL, vL = ST:CreateLabel("Статус: загрузка..."), ST:CreateLabel("Цена: "..PRICE..G), ST:CreateLabel("Покупка: 1 × "..PRICE.." = "..PRICE.."G"), ST:CreateLabel("Голда: ..."), ST:CreateLabel("Вердикт: —")
 local qtyIn = ST:CreateInput({Name="Сколько ёлок купить", PlaceholderText="Например: 25", RemoveTextAfterFocusLost=false, Callback=function(t) local n=tonumber(t); if n and n>=1 then S.Qty=math.floor(n) end end})
@@ -837,7 +767,7 @@ VT:CreateToggle({Name="Время суток вкл", CurrentValue=false, Callba
 VT:CreateSlider({Name="Час (0-24)", Range={0,24}, Increment=0.5, Suffix=" ч", CurrentValue=12, Callback=function(v) S.TimeVal=v; if S.TimeOn then L.ClockTime=v end end})
 VT:CreateToggle({Name="Fullbright", CurrentValue=false, Callback=function(v)
     S.Full=v
-    L.Ambient=v and Color3.fromRGB(178,178,178) or Color3.new(0,0,0)
+    L.Ambient=v and Color3.fromRGB(178,178,178) or Color3.fromRGB(0,0,0)
     L.OutdoorAmbient=v and Color3.fromRGB(178,178,178) or Color3.fromRGB(128,128,128)
     L.Brightness=v and 3 or 2
 end})
@@ -1242,4 +1172,4 @@ task.spawn(function()
     end
 end)
 
-RS:Notify({Title="RapyScript", Content="Обновление "..V.." - загружен. TG: @mctirs_fnaf", Duration=5})
+RS:Notify({Title="RapyScript", Content="Обн3ш838383овление "..V.." - загружен. TG: @mctirs_fnaf", Duration=5})
