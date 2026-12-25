@@ -575,27 +575,28 @@ task.spawn(function()
     end
 end)
 
--- ===== КРУГЛАЯ ЧЁРНАЯ КНОПКА "R" В TOPBAR (УРОВЕНЬ И РАЗМЕР КАК ИКОНКИ ROBLOX) =====
+-- ===== КНОПКА R В TOPBAR (ВЫРОВНЕНА, ОТКРЫВАЕТ RAYFIELD) =====
 local rBtnGui = Instance.new("ScreenGui")
 rBtnGui.Name = "RapyRButton"
 rBtnGui.ResetOnSpawn = false
 rBtnGui.IgnoreGuiInset = true
+rBtnGui.DisplayOrder = 999
 rBtnGui.Parent = CG
 
 local rBtn = Instance.new("TextButton")
 rBtn.Name = "RapyRBtn"
-rBtn.Size = UDim2.new(0, 36, 0, 36) -- как иконки TopBar
+rBtn.Size = UDim2.new(0, 34, 0, 34)          -- размер как иконки TopBar
 rBtn.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
-rBtn.BackgroundTransparency = 0.1
+rBtn.BackgroundTransparency = 0.05
 rBtn.BorderSizePixel = 0
 rBtn.Text = "R"
 rBtn.TextColor3 = Color3.fromRGB(255, 215, 0)
-rBtn.TextSize = 20
+rBtn.TextSize = 18
 rBtn.Font = Enum.Font.GothamBold
 rBtn.AutoButtonColor = true
-rBtn.Active = false
--- ВАЖНО: уровень TopBar — Y=8, X=150 (правее магазина Roblox)
-rBtn.Position = UDim2.new(0, 150, 0, 8)
+rBtn.Active = true                            -- важно для клика
+-- Позиция: ровно в ряд с иконками (Y=10), правее магазина (X=166)
+rBtn.Position = UDim2.new(0, 166, 0, 10)
 rBtn.Parent = rBtnGui
 
 local rCorner = Instance.new("UICorner")
@@ -605,11 +606,48 @@ rCorner.Parent = rBtn
 local rStroke = Instance.new("UIStroke")
 rStroke.Color = Color3.fromRGB(255, 215, 0)
 rStroke.Thickness = 1.5
-rStroke.Transparency = 0.4
+rStroke.Transparency = 0.35
 rStroke.Parent = rBtn
 
--- открытие / закрытие RapyScript
-rBtn.MouseButton1Click:Connect(function()
+-- надёжное открытие/закрытие Rayfield
+local function toggleRayfield()
+    local ok = pcall(function()
+        if RS then
+            if type(RS.Toggle) == "function" then RS:Toggle(); return true end
+            if type(RS.Open) == "function" then RS:Open(); return true end
+            if type(RS.Show) == "function" then RS:Show(); return true end
+        end
+    end)
+    if ok then return end
+
+    -- fallback: ищем кнопку-переключатель Rayfield
+    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
+        if c then
+            for _, g in ipairs(c:GetChildren()) do
+                if g:IsA("ScreenGui") and (g.Name:lower():find("rayfield") or g.Name:lower():find("rapyscript")) then
+                    for _, o in ipairs(g:GetDescendants()) do
+                        if o:IsA("TextButton") or o:IsA("ImageButton") then
+                            local ok2, t = pcall(function() return o.Text end)
+                            if ok2 and type(t) == "string" then
+                                local tl = t:lower()
+                                if tl:find("show rayfield") or tl:find("hide rayfield")
+                                or tl:find("открыть rapyscript") or tl:find("скрыть rapyscript") then
+                                    o.Visible = true
+                                    if o.Parent and o.Parent:IsA("GuiObject") then o.Parent.Visible = true end
+                                    clickButton(o)
+                                    task.wait(0.1)
+                                    return
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
+rBtn.MouseButton1Click:Connect(toggleRayfield)
     pcall(function()
         if RS then
             if type(RS.Toggle) == "function" then RS:Toggle(); return end
