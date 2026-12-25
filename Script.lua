@@ -24,6 +24,7 @@ end
 local P, R, U = game:GetService("Players"), game:GetService("RunService"), game:GetService("UserInputService")
 local L, T, TP = game:GetService("Lighting"), game:GetService("TweenService"), game:GetService("TeleportService")
 local RE, HS, SG, CG = game:GetService("ReplicatedStorage"), game:GetService("HttpService"), game:GetService("StarterGui"), game:GetService("CoreGui")
+local VIM = game:GetService("VirtualInputManager")
 local LP = P.LocalPlayer
 local PRICE, G = 80, "G"
 
@@ -75,6 +76,70 @@ local afkDestinations = {
     CFrame.new(-54.331871, -345.398346, 9488.60645, -0.98221302, 0, 0.187770084, 0, 1, 0, -0.187770084, 0, -0.98221302),
 }
 
+-- ===== УТИЛИТЫ КЛИКА / ВВОДА =====
+local function realClick(btn)
+    if not btn or not btn.Parent then return false end
+    local pos = btn.AbsolutePosition
+    local size = btn.AbsoluteSize
+    local x = pos.X + size.X / 2
+    local y = pos.Y + size.Y / 2
+    local ok = pcall(function()
+        VIM:SendMouseButtonEvent(x, y, 0, true, game, 0)
+        task.wait(0.05)
+        VIM:SendMouseButtonEvent(x, y, 0, false, game, 0)
+    end)
+    return ok
+end
+
+local function setTextBox(box, text)
+    if not box then return false end
+    local ok = pcall(function() box.Text = tostring(text) end)
+    -- клик по TextBox, чтобы дать фокус
+    realClick(box)
+    task.wait(0.1)
+    -- если доступен firesignal FocusLost — дергаем
+    if firesignal then
+        pcall(function() firesignal(box.FocusLost, true) end)
+    end
+    task.wait(0.1)
+    return ok
+end
+
+local function clickButton(btn)
+    if not btn then return false end
+    -- 1) Сначала пробуем реальный клик через VIM (самый надёжный)
+    if realClick(btn) then return true end
+    -- 2) Fallback: getconnections
+    if getconnections then
+        for _, sigName in ipairs({"MouseButton1Click", "Activated", "MouseButton1Down"}) do
+            local sig = btn[sigName]
+            if sig then
+                local okc, conns = pcall(getconnections, sig)
+                if okc and conns and #conns > 0 then
+                    local triggered = false
+                    for _, c in pairs(conns) do
+                        if type(c) == "table" then
+                            if c.Function then pcall(function() task.spawn(c.Function) end); triggered = true
+                            elseif c.callback then pcall(function() task.spawn(c.callback) end); triggered = true end
+                        elseif type(c) == "function" then pcall(function() task.spawn(c) end); triggered = true end
+                    end
+                    if triggered then return true end
+                end
+            end
+        end
+    end
+    -- 3) Fallback: firesignal
+    if firesignal then
+        for _, sigName in ipairs({"MouseButton1Click", "Activated", "MouseButton1Down"}) do
+            local sig = btn[sigName]
+            if sig then pcall(function() firesignal(sig) end); return true end
+        end
+    end
+    -- 4) Fallback: прямой Fire (редко, но бывает)
+    return pcall(function() btn.MouseButton1Click:Fire() end)
+end
+
+-- ===== PINE TREE GUI =====
 local pineGui = nil
 local function findPineGui()
     if pineGui and pineGui.Parent then return pineGui end
@@ -227,39 +292,9 @@ local function scanBuy()
     return shopBtns
 end
 
-local function clickButton(btn)
-    if not btn then return false end
-    local triggered = false
-    if getconnections then
-        for _, sigName in ipairs({"MouseButton1Click", "Activated", "MouseButton1Down"}) do
-            local sig = btn[sigName]
-            if sig then
-                local okc, conns = pcall(getconnections, sig)
-                if okc and conns and #conns > 0 then
-                    for _, c in pairs(conns) do
-                        if type(c) == "table" then
-                            if c.Function then pcall(function() task.spawn(c.Function) end); triggered = true
-                            elseif c.callback then pcall(function() task.spawn(c.callback) end); triggered = true end
-                        elseif type(c) == "function" then pcall(function() task.spawn(c) end); triggered = true end
-                    end
-                end
-            end
-        end
-    end
-    if not triggered and firesignal then
-        for _, sigName in ipairs({"MouseButton1Click", "Activated", "MouseButton1Down"}) do
-            local sig = btn[sigName]; if sig then pcall(function() firesignal(sig) end) end
-        end
-        triggered = true
-    end
-    if not triggered then pcall(function() btn.MouseButton1Click:Fire() end) end
-    return true
-end
-
 local function unload()
     if UNLOADED then return end
     UNLOADED = true
-    -- AFK farm cleanup
     afkRunning = false
     if afkThread then pcall(function() task.cancel(afkThread) end); afkThread = nil end
     pcall(function() workspace.Gravity = afkGravityNormal end)
@@ -476,7 +511,6 @@ FT:CreateToggle({Name="Скрывать Backpack", CurrentValue=false, Callback=
 FT:CreateToggle({Name="Anti-AFK", CurrentValue=true, Callback=function(v) S.AntiAFK=v end})
 
 -- AFK Anti-AFK клавиша K (VirtualInputManager)
-local VIM = game:GetService("VirtualInputManager")
 task.spawn(function()
     while not UNLOADED do
         task.wait(10)
@@ -500,7 +534,7 @@ trk(LP.CharacterAdded:Connect(function()
     end
 end))
 
--- 2. МАГАЗИН
+-- 2. МАГАЗИН (ИСПРАВЛЕНО)
 local ST = W:CreateTab("Магазин", 4483362458)
 local stL, pL, cL, gL, vL = ST:CreateLabel("Статус: загрузка..."), ST:CreateLabel("Цена: "..PRICE..G), ST:CreateLabel("Покупка: 1 × "..PRICE.." = "..PRICE.."G"), ST:CreateLabel("Голда: ..."), ST:CreateLabel("Вердикт: —")
 local qtyIn = ST:CreateInput({Name="Сколько ёлок купить", PlaceholderText="Например: 25", RemoveTextAfterFocusLost=false, Callback=function(t) local n=tonumber(t); if n and n>=1 then S.Qty=math.floor(n) end end})
@@ -515,31 +549,76 @@ local function updShop()
 end
 task.spawn(function() while not UNLOADED do task.wait(0.4); refGold(); updShop() end end)
 
+-- Обновление ссылок на shopGui/shopBox/shopBtn
+local function refreshShopRefs()
+    shopGui = findShop()
+    if not shopGui then return false end
+    shopBox, shopBtn = nil, nil
+    for _, d in ipairs(shopGui:GetDescendants()) do
+        if d:IsA("TextBox") and not shopBox then shopBox = d
+        elseif d:IsA("TextButton") then
+            local tl = tostring(d.Text):lower()
+            if tl:find("buy") or tl:find("pine") or tl:find("купить") or tl:find("ёлк") or tl:find("елк") then shopBtn = d end
+        end
+    end
+    return shopBox ~= nil and shopBtn ~= nil
+end
+
+-- ПРЯМАЯ ПОКУПКА через RemoteEvent (fallback)
+local function buyViaRemote(qty)
+    local ev = workspace:FindFirstChild("ItemBoughtFromShop")
+    if not ev then return false end
+    pcall(function()
+        if ev:IsA("RemoteEvent") then
+            ev:FireServer("PineTree", qty)
+        elseif ev:IsA("RemoteFunction") then
+            ev:InvokeServer("PineTree", qty)
+        end
+    end)
+    return true
+end
+
 ST:CreateButton({Name="Купить ёлки", Callback=function()
     if qtyIn and qtyIn.Text then local n=tonumber(qtyIn.Text); if n and n>=1 then S.Qty=math.floor(n) end end
     refGold(); updShop()
     local need = S.Qty * PRICE
     if S.Gold>0 and S.Gold<need then RS:Notify({Title="RapyScript", Content=string.format("НЕ хватает ❌ (%d/%d)", S.Gold, need), Duration=4}); return end
-    if not shopBtn or not shopBox then
-        shopGui = findShop()
-        if shopGui then
-            for _, d in ipairs(shopGui:GetDescendants()) do
-                if d:IsA("TextBox") then shopBox=d
-                elseif d:IsA("TextButton") then local tl=tostring(d.Text):lower(); if tl:find("buy") or tl:find("pine") or tl:find("купить") or tl:find("ёлк") or tl:find("елк") then shopBtn=d end end
-            end
+
+    -- 1) Пробуем обновить ссылки
+    if not refreshShopRefs() then
+        -- 2) Fallback: прямой RemoteEvent
+        if buyViaRemote(S.Qty) then
+            RS:Notify({Title="RapyScript", Content=string.format("Куплено через Remote: %d × %d = %d %s", S.Qty, PRICE, need, G), Duration=3})
+            return
         end
+        RS:Notify({Title="RapyScript", Content="Магазин не готов (ни GUI, ни Remote)", Duration=3})
+        return
     end
-    if not shopBtn or not shopBox then RS:Notify({Title="RapyScript", Content="Магазин не готов", Duration=3}); return end
-    pcall(function() shopBox.Text=tostring(S.Qty) end)
-    if firesignal then pcall(function() firesignal(shopBox.FocusLost, true) end) end
-    task.wait(0.1); clickButton(shopBtn)
+
+    -- Вводим количество в TextBox
+    setTextBox(shopBox, S.Qty)
+    task.wait(0.15)
+
+    -- Кликаем по кнопке покупки
+    clickButton(shopBtn)
+    task.wait(0.2)
+
     RS:Notify({Title="RapyScript", Content=string.format("Куплено %d × %d = %d %s", S.Qty, PRICE, need, G), Duration=3})
 end})
 ST:CreateButton({Name="Тест: инфо о магазине", Callback=function()
     if not shopBtn then RS:Notify({Title="RapyScript", Content="shopBtn=nil (магазин не найден)", Duration=3}); return end
     local n = 0
     if getconnections then local ok, cs = pcall(getconnections, shopBtn.MouseButton1Click); if ok and cs then n = #cs end end
-    RS:Notify({Title="RapyScript", Content="Кнопка: "..tostring(shopBtn.Text).." | Click-conns: "..n, Duration=4})
+    local rem = workspace:FindFirstChild("ItemBoughtFromShop")
+    RS:Notify({Title="RapyScript", Content="Кнопка: "..tostring(shopBtn.Text).." | Click-conns: "..n.." | Remote: "..tostring(rem~=nil), Duration=4})
+end})
+ST:CreateButton({Name="Купить через Remote (ItemBoughtFromShop)", Callback=function()
+    if qtyIn and qtyIn.Text then local n=tonumber(qtyIn.Text); if n and n>=1 then S.Qty=math.floor(n) end end
+    if buyViaRemote(S.Qty) then
+        RS:Notify({Title="RapyScript", Content="Remote вызван: PineTree × "..S.Qty, Duration=3})
+    else
+        RS:Notify({Title="RapyScript", Content="Remote ItemBoughtFromShop не найден", Duration=3})
+    end
 end})
 ST:CreateDivider(); ST:CreateSection("Авто-покупка предметов")
 ST:CreateToggle({Name="Авто-покупка вкл", CurrentValue=false, Callback=function(v) S.AutoBuy=v end})
@@ -1136,17 +1215,10 @@ task.spawn(function()
 
     local startT = tick()
     while not shopGui and not UNLOADED and (tick() - startT) < 60 do
-        shopGui = findShop()
+        refreshShopRefs()
         if not shopGui then task.wait(0.15) end
     end
     if not shopGui then pcall(function() stL:Set("Не загрузилось") end); return end
-    for _, d in ipairs(shopGui:GetDescendants()) do
-        if d:IsA("TextBox") then shopBox = d
-        elseif d:IsA("TextButton") then
-            local tl = tostring(d.Text):lower()
-            if tl:find("buy") or tl:find("pine") or tl:find("купить") or tl:find("ёлк") or tl:find("елк") then shopBtn = d end
-        end
-    end
     if buyDD then local l = scanBuy(); if #l > 0 then pcall(function() buyDD:Refresh(l, true) end) end end
     pcall(function() stL:Set("Готово") end)
 end)
@@ -1155,16 +1227,8 @@ task.spawn(function()
     while not UNLOADED do
         task.wait(2)
         if not shopGui or not shopGui.Parent then
-            local s = findShop()
-            if s then
-                shopGui = s
-                for _, d in ipairs(shopGui:GetDescendants()) do
-                    if d:IsA("TextBox") then shopBox = d
-                    elseif d:IsA("TextButton") then
-                        local tl = tostring(d.Text):lower()
-                        if tl:find("buy") or tl:find("pine") or tl:find("купить") or tl:find("ёлк") or tl:find("елк") then shopBtn = d end
-                    end
-                end
+            refreshShopRefs()
+            if shopGui then
                 if buyDD then local l = scanBuy(); if #l > 0 then pcall(function() buyDD:Refresh(l, true) end) end end
                 pcall(function() stL:Set("Готово") end)
             end
@@ -1172,4 +1236,4 @@ task.spawn(function()
     end
 end)
 
-RS:Notify({Title="RapyScript", Content="Обн3ш838383овление "..V.." - загружен. TG: @mctirs_fnaf", Duration=5})
+RS:Notify({Title="RapyScript", Content="Обновление "..V.." - загружен. TG: @mctirs_fnaf1", Duration=5})
