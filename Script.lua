@@ -346,33 +346,64 @@ end)
 local FT = W:CreateTab("Фарм", 4483362458)
 local fSt, fCnt = FT:CreateLabel("Статус: выкл"), FT:CreateLabel("Забегов: 0")
 UI.Farm = FT:CreateToggle({Name="Scarab AutoFarm (фон)", CurrentValue=false, Callback=function(v)
-    if v then
-        task.spawn(function()
-            pcall(function()
-                loadstring(game:HttpGet("https://raw.githubusercontent.com/scarabhub/buildaboatAutoFarm/refs/heads/main/main.lua"))()
-            end)
-            task.spawn(function()
-                for _ = 1, 60 do
-                    task.wait(0.25)
-                    if UNLOADED then break end
-                    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
-                        if c then
-                            for _, g in ipairs(c:GetChildren()) do
-                                if g:IsA("ScreenGui") and not isOurs(g.Name) then
-                                    local gn = g.Name:lower()
-                                    if gn:find("scarab") or gn:find("autofarm") or gn:find("buildaboat") or gn:find("boat") or gn:find("farm") then
-                                        pcall(function() g.Enabled = false end)
-                                    end
-                                end
-                            end
+    if not v then
+        RS:Notify({Title="RapyScript", Content="Scarab уже загружен. Перезайди для сброса.", Duration=4})
+        return
+    end
+
+    local before = {}
+    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
+        if c then
+            for _, g in ipairs(c:GetChildren()) do
+                if g:IsA("ScreenGui") then before[g] = true end
+            end
+        end
+    end
+
+    RS:Notify({Title="RapyScript", Content="Scarab: загрузка...", Duration=3})
+    print("[RapyScript] Scarab: старт loadstring")
+
+    task.spawn(function()
+        local ok, err = pcall(function()
+            loadstring(game:HttpGet("https://raw.githubusercontent.com/scarabhub/buildaboatAutoFarm/refs/heads/main/main.lua"))()
+        end)
+
+        if not ok then
+            print("[RapyScript] Scarab ОШИБКА: " .. tostring(err))
+            RS:Notify({Title="RapyScript", Content="Scarab ОШИБКА: " .. tostring(err), Duration=10})
+            return
+        end
+
+        print("[RapyScript] Scarab: loadstring выполнен успешно")
+        RS:Notify({Title="RapyScript", Content="Scarab загружен. GUI скроется через 5с...", Duration=4})
+
+        task.wait(5)
+        if UNLOADED then return end
+
+        local hidden = 0
+        for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
+            if c then
+                for _, g in ipairs(c:GetChildren()) do
+                    if g:IsA("ScreenGui") and not before[g] and not isOurs(g.Name) then
+                        local gn = g.Name:lower()
+                        if gn:find("scarab") or gn:find("autofarm") or gn:find("buildaboat")
+                           or gn:find("boat") or gn:find("farm") or gn:find("auto") then
+                            pcall(function() g.Enabled = false end)
+                            hidden = hidden + 1
+                            print("[RapyScript] Скрыт GUI: " .. g.Name)
                         end
                     end
                 end
-            end)
-        end)
-    else
-        RS:Notify({Title="RapyScript", Content="Scarab AutoFarm уже загружен (скрыт). Перезайди для сброса.", Duration=4})
-    end
+            end
+        end
+
+        if hidden == 0 then
+            print("[RapyScript] Scarab: новых GUI для скрытия не найдено (возможно, GUI называется иначе)")
+            RS:Notify({Title="RapyScript", Content="Scarab: GUI не найден для скрытия. Проверь F9 → Console.", Duration=6})
+        else
+            RS:Notify({Title="RapyScript", Content="Scarab: скрыто GUI: " .. hidden, Duration=3})
+        end
+    end)
 end})
 FT:CreateSlider({Name="Задержка стадий", Range={0.1,1}, Increment=0.05, Suffix="с", CurrentValue=0.25, Callback=function(v) S.StageDelay=v end})
 FT:CreateSlider({Name="Задержка сундука", Range={0.5,3}, Increment=0.1, Suffix="с", CurrentValue=1, Callback=function(v) S.ChestDelay=v end})
