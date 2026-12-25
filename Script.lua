@@ -1,5 +1,5 @@
--- RapyScript v7.5 | BABFT FULL | TG: @mctirs_fnaf
-local V = "7.5"
+-- RapyScript v7.6 | BABFT FULL | TG: @mctirs_fnaf
+local V = "7.6"
 
 local RS = nil
 do
@@ -77,22 +77,6 @@ local afkDestinations = {
     CFrame.new(-54.331871, -345.398346, 9488.60645, -0.98221302, 0, 0.187770084, 0, 1, 0, -0.187770084, 0, -0.98221302),
 }
 
--- ===== WATERMARK =====
-local wmText = Drawing.new("Text")
-wmText.Text = "RapyScript v"..V.." | @mctirs_fnaf"
-wmText.Size = 18
-wmText.Color = Color3.fromRGB(255, 100, 200)
-wmText.Outline = true
-wmText.OutlineColor = Color3.fromRGB(0, 0, 0)
-wmText.Position = Vector2.new(10, 10)
-wmText.Visible = true
-local wmLine = Drawing.new("Line")
-wmLine.Color = Color3.fromRGB(255, 100, 200)
-wmLine.Thickness = 2
-wmLine.From = Vector2.new(10, 32)
-wmLine.To = Vector2.new(250, 32)
-wmLine.Visible = true
-
 -- ===== BEAUTIFUL HUD =====
 local hudGui = Instance.new("ScreenGui")
 hudGui.Name = "RapyHUD"
@@ -121,13 +105,13 @@ pillStroke.Transparency = 0.4
 pillStroke.Parent = pill
 local pillLayout = Instance.new("UIListLayout")
 pillLayout.FillDirection = Enum.FillDirection.Horizontal
-pillLayout.Padding = UDim.new(0, 10)
+pillLayout.Padding = UDim.new(0, 6)
 pillLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 pillLayout.SortOrder = Enum.SortOrder.LayoutOrder
 pillLayout.Parent = pill
 local pillPadding = Instance.new("UIPadding")
-pillPadding.PaddingLeft = UDim.new(0, 12)
-pillPadding.PaddingRight = UDim.new(0, 12)
+pillPadding.PaddingLeft = UDim.new(0, 10)
+pillPadding.PaddingRight = UDim.new(0, 10)
 pillPadding.Parent = pill
 
 local function makeHudItem(order, iconColor, textColor, initText)
@@ -538,8 +522,6 @@ local function unload()
         for _, l in ipairs(lines) do pcall(function() l:Remove() end) end
     end
     skelLines = {}
-    pcall(function() wmText:Remove() end)
-    pcall(function() wmLine:Remove() end)
     pcall(function() if hudGui then hudGui:Destroy() end end)
     for _, o in ipairs(CG:GetChildren()) do
         if o.Name~="Rayfield" and o.Name~="RapyScript" and isOurs(o.Name) then pcall(function() o:Destroy() end) end
@@ -597,8 +579,9 @@ local function refGold() local g = readGold(); if g then S.Gold = g end end
 
 local W = RS:CreateWindow({ Name = "RapyScript", LoadingTitle = "RapyScript", LoadingSubtitle = "v"..V.." | TG: @mctirs_fnaf", KeySystem = false })
 
+-- ===== RAYFIELD BUTTON FIX + SHOW BELOW TPS =====
 task.spawn(function()
-    for _ = 1, 30 do
+    for _ = 1, 60 do
         task.wait(0.5); if UNLOADED then break end
         pcall(function()
             for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
@@ -612,6 +595,18 @@ task.spawn(function()
                                 elseif t=="Hide Rayfield" then o.Text="Hide RapyScript"
                                 elseif t:find("Rayfield") then o.Text=t:gsub("Rayfield","RapyScript")
                                 elseif t:lower()=="button" then o.Visible=false; o.TextTransparency=1 end
+                            end
+                        end
+                    end
+                    for _, o in ipairs(c:GetDescendants()) do
+                        if (o:IsA("TextButton") or o:IsA("ImageButton")) then
+                            local ok, t = pcall(function() return o.Text end)
+                            if ok and type(t)=="string" and (t=="Show RapyScript" or t=="Hide RapyScript" or t=="RapyScript Keybind") then
+                                local target = o.Parent and o.Parent:IsA("Frame") and o.Parent or o
+                                pcall(function()
+                                    target.AnchorPoint = Vector2.new(0.5, 0)
+                                    target.Position = UDim2.new(0.5, 0, 0, 96)
+                                end)
                             end
                         end
                     end
