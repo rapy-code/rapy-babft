@@ -344,33 +344,29 @@ local fSt, fCnt = FT:CreateLabel("Статус: выкл"), FT:CreateLabel("За
 local fRate, fGoldHr = FT:CreateLabel("В час: 0 забегов"), FT:CreateLabel("Голды в час: 0")
 
 local farmHistory = {}
-local farmGoldStart = 0
-local farmRunStart = 0
-
 local function farmStatsTick()
     local now = tick()
     local cutoff = now - 3600
     for i = #farmHistory, 1, -1 do
         if farmHistory[i].t < cutoff then table.remove(farmHistory, i) end
     end
-    table.insert(farmHistory, {t = now, runs = S.Runs - farmRunStart, gold = S.Gold - farmGoldStart})
+    table.insert(farmHistory, {t = now, runs = S.Runs, gold = S.Gold})
+    local runsHr, goldHr = 0, 0
+    if #farmHistory > 0 then
+        local first = farmHistory[1]
+        runsHr = S.Runs - first.runs
+        goldHr = S.Gold - first.gold
+    end
+    pcall(function()
+        fRate:Set("В час: "..runsHr.." забегов")
+        fGoldHr:Set("Голды в час: "..goldHr..G)
+    end)
 end
 
 task.spawn(function()
     while not UNLOADED do
         task.wait(5)
-        if S.Farm then
-            farmStatsTick()
-            local runsHr, goldHr = 0, 0
-            for _, v in ipairs(farmHistory) do
-                runsHr = runsHr + v.runs
-                goldHr = goldHr + v.gold
-            end
-            pcall(function()
-                fRate:Set("В час: "..runsHr.." забегов")
-                fGoldHr:Set("Голды в час: "..goldHr..G)
-            end)
-        end
+        if S.Farm then farmStatsTick() end
     end
 end)
 
@@ -379,9 +375,8 @@ UI.Farm = FT:CreateToggle({Name="Автофарм", CurrentValue=false, Callback
     if v then
         farmCF = nil; local h = HRP(); if h then farmCF = h.CFrame end
         farmWas = true
-        farmRunStart = S.Runs
-        farmGoldStart = S.Gold
         farmHistory = {}
+        table.insert(farmHistory, {t = tick(), runs = S.Runs, gold = S.Gold})
         fSt:Set("Работает...")
         if farmTh then task.cancel(farmTh) end
         farmTh = task.spawn(function()
@@ -389,19 +384,19 @@ UI.Farm = FT:CreateToggle({Name="Автофарм", CurrentValue=false, Callback
                 pcall(function()
                     local ch = LP.Character
                     if not ch or not ch:FindFirstChild("HumanoidRootPart") then
-                        LP.CharacterAdded:Wait(); task.wait(0.3); ch = LP.Character
+                        LP.CharacterAdded:Wait(); task.wait(0.5); ch = LP.Character
                     end
                     if not ch then return end
                     local hr, hu = ch:FindFirstChild("HumanoidRootPart"), ch:FindFirstChildOfClass("Humanoid")
                     if not hr or not hu then task.wait(0.3) return end
                     if hu.Health<=0 then
-                        hu.Died:Wait(); task.wait(S.WaitDeath)
+                        hu.Died:Wait()
+                        task.wait(S.WaitDeath)
+                        LP.CharacterAdded:Wait()
+                        task.wait(0.5)
                         if farmCF then
-                            for _ = 1, 30 do
-                                local nh = HRP()
-                                if nh then pcall(function() nh.CFrame = farmCF end); break end
-                                task.wait(0.2)
-                            end
+                            local nh = HRP()
+                            if nh then pcall(function() nh.CFrame = farmCF end) end
                         end
                         return
                     end
@@ -430,11 +425,7 @@ UI.Farm = FT:CreateToggle({Name="Автофарм", CurrentValue=false, Callback
                         S.Runs = S.Runs + 1; fCnt:Set("Забегов: "..S.Runs); task.wait(0.5)
                         refGold()
                         if S.AutoRespawn and hu.Health>0 then hu.Health = 0 end
-                        LP.CharacterAdded:Wait(); task.wait(0.5)
-                        if farmCF then
-                            local nh = HRP()
-                            if nh then pcall(function() nh.CFrame = farmCF end) end
-                        end
+                        task.wait(0.5)
                     end
                 end)
                 task.wait(0.2)
@@ -452,7 +443,7 @@ FT:CreateSlider({Name="Ожидание смерти", Range={1,5}, Increment=0.
 FT:CreateToggle({Name="Авто-респавн", CurrentValue=true, Callback=function(v) S.AutoRespawn=v end})
 FT:CreateButton({Name="Сбросить статистику", Callback=function()
     S.Runs=0; fCnt:Set("Забегов: 0")
-    farmHistory={}; farmRunStart=0; farmGoldStart=S.Gold
+    farmHistory={}; table.insert(farmHistory, {t = tick(), runs = S.Runs, gold = S.Gold})
     fRate:Set("В час: 0 забегов"); fGoldHr:Set("Голды в час: 0"..G)
 end})
 FT:CreateDivider(); FT:CreateSection("Авто-сундуки")
