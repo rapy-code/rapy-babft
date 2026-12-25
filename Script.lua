@@ -1,5 +1,5 @@
 -- RapyScript v7.2 | BABFT FULL | TG: @mctirs_fnaf
-local V = "3.2"
+local V = "7.2"
 
 local RS = nil
 do
@@ -345,55 +345,33 @@ end)
 -- 1. ФАРМ
 local FT = W:CreateTab("Фарм", 4483362458)
 local fSt, fCnt = FT:CreateLabel("Статус: выкл"), FT:CreateLabel("Забегов: 0")
-UI.Farm = FT:CreateToggle({Name="Автофарм", CurrentValue=false, Callback=function(v)
-    S.Farm = v
+UI.Farm = FT:CreateToggle({Name="Scarab AutoFarm (фон)", CurrentValue=false, Callback=function(v)
     if v then
-        farmCF = nil; local h = HRP(); if h then farmCF = h.CFrame end
-        farmWas = true; S.Runs = 0; fCnt:Set("Забегов: 0"); fSt:Set("Работает...")
-        if farmTh then task.cancel(farmTh) end
-        farmTh = task.spawn(function()
-            while S.Farm and not UNLOADED do
-                pcall(function()
-                    local ch = LP.Character
-                    if not ch or not ch:FindFirstChild("HumanoidRootPart") then LP.CharacterAdded:Wait(); task.wait(0.3); ch = LP.Character end
-                    if not ch then return end
-                    local hr, hu = ch:FindFirstChild("HumanoidRootPart"), ch:FindFirstChildOfClass("Humanoid")
-                    if not hr or not hu then task.wait(0.3) return end
-                    if hu.Health<=0 then hu.Died:Wait(); task.wait(S.WaitDeath); return end
-                    for _, p in ipairs(ch:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false end end
-                    local nm = workspace:FindFirstChild("BoatStages") and workspace.BoatStages:FindFirstChild("NormalStages")
-                    if not nm then return end
-                    local es = nm:FindFirstChild("TheEnd")
-                    local gc = es and es:FindFirstChild("GoldenChest")
-                    local ct = gc and gc:FindFirstChild("Trigger")
-                    for _, s in ipairs(nm:GetChildren()) do
-                        if not S.Farm then break end
-                        if hu.Health<=0 then return end
-                        for _, p in ipairs(s:GetDescendants()) do
-                            if p:IsA("BasePart") then
-                                local tg = p.CFrame + Vector3.new(0,8,0)
-                                local d = (hr.Position - tg.Position).Magnitude
-                                local tw = T:Create(hr, TweenInfo.new(math.clamp(d/240,0.1,1.5), Enum.EasingStyle.Linear), {CFrame=tg})
-                                tw:Play(); tw.Completed:Wait(); task.wait(S.StageDelay); break
+        task.spawn(function()
+            pcall(function()
+                loadstring(game:HttpGet("https://raw.githubusercontent.com/scarabhub/buildaboatAutoFarm/refs/heads/main/main.lua"))()
+            end)
+            task.spawn(function()
+                for _ = 1, 60 do
+                    task.wait(0.25)
+                    if UNLOADED then break end
+                    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
+                        if c then
+                            for _, g in ipairs(c:GetChildren()) do
+                                if g:IsA("ScreenGui") and not isOurs(g.Name) then
+                                    local gn = g.Name:lower()
+                                    if gn:find("scarab") or gn:find("autofarm") or gn:find("buildaboat") or gn:find("boat") or gn:find("farm") then
+                                        pcall(function() g.Enabled = false end)
+                                    end
+                                end
                             end
                         end
                     end
-                    if ct and S.Farm and hu.Health>0 then hr.CFrame=ct.CFrame; task.wait(S.ChestDelay) end
-                    if S.Farm and hu.Health>0 then
-                        local ge = workspace:FindFirstChild("ClaimRiverResultsGold")
-                        if ge then pcall(function() if ge:IsA("RemoteFunction") then ge:InvokeServer() else ge:FireServer() end end) end
-                        S.Runs = S.Runs + 1; fCnt:Set("Забегов: "..S.Runs); task.wait(0.5)
-                        if S.AutoRespawn and hu.Health>0 then hu.Health = 0 end
-                        LP.CharacterAdded:Wait(); task.wait(0.5)
-                    end
-                end)
-                task.wait(0.2)
-            end
-            fSt:Set("Выкл")
+                end
+            end)
         end)
     else
-        if farmTh then task.cancel(farmTh); farmTh = nil end
-        fSt:Set("Выкл"); if farmWas then farmWas = false; backOnce() end
+        RS:Notify({Title="RapyScript", Content="Scarab AutoFarm уже загружен (скрыт). Перезайди для сброса.", Duration=4})
     end
 end})
 FT:CreateSlider({Name="Задержка стадий", Range={0.1,1}, Increment=0.05, Suffix="с", CurrentValue=0.25, Callback=function(v) S.StageDelay=v end})
@@ -735,7 +713,7 @@ VT:CreateToggle({Name="Время суток вкл", CurrentValue=false, Callba
 VT:CreateSlider({Name="Час (0-24)", Range={0,24}, Increment=0.5, Suffix=" ч", CurrentValue=12, Callback=function(v) S.TimeVal=v; if S.TimeOn then L.ClockTime=v end end})
 VT:CreateToggle({Name="Fullbright", CurrentValue=false, Callback=function(v)
     S.Full=v
-    L.Ambient=v and Color3.fromRGB(178,178,178) or Color3.fromRGB(0,0,0)
+    L.Ambient=v and Color3.fromRGB(178,178,178) or Color3.new(0,0,0)
     L.OutdoorAmbient=v and Color3.fromRGB(178,178,178) or Color3.fromRGB(128,128,128)
     L.Brightness=v and 3 or 2
 end})
