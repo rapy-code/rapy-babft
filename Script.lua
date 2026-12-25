@@ -1,5 +1,5 @@
 -- RapyScript v7.2 | BABFT FULL | TG: @mctirs_fnaf
-local V = "10.8"
+local V = "3.2"
 
 local RS = nil
 do
@@ -74,11 +74,15 @@ local function findPineGui()
                     for _, d in ipairs(g:GetDescendants()) do
                         if d:IsA("TextButton") or d:IsA("TextLabel") then
                             local ok, txt = pcall(function() return d.Text end)
-                            if ok and type(txt)=="string" and txt:lower():find("buy pine trees") then pineGui = g; return g end
+                            if ok and type(txt)=="string" and txt:lower():find("buy pine trees") then
+                                pineGui = g; return g
+                            end
                         end
                     end
                     local n = g.Name:lower()
-                    if n == "pine tree" or n:find("pine") or n:find("tree") or n:find("guard") then pineGui = g; return g end
+                    if n == "pine tree" or n:find("pine") or n:find("tree") or n:find("guard") then
+                        pineGui = g; return g
+                    end
                 end
             end
         end
@@ -341,66 +345,21 @@ end)
 -- 1. ФАРМ
 local FT = W:CreateTab("Фарм", 4483362458)
 local fSt, fCnt = FT:CreateLabel("Статус: выкл"), FT:CreateLabel("Забегов: 0")
-local fRate, fGoldHr = FT:CreateLabel("В час: 0 забегов"), FT:CreateLabel("Голды в час: 0")
-
-local farmHistory = {}
-local lastGold = 0
-
-local function farmStatsTick()
-    local now = tick()
-    local cutoff = now - 3600
-    for i = #farmHistory, 1, -1 do
-        if farmHistory[i].t < cutoff then table.remove(farmHistory, i) end
-    end
-    local runsHr, goldHr = 0, 0
-    for _, v in ipairs(farmHistory) do
-        runsHr = runsHr + v.runs
-        goldHr = goldHr + v.gold
-    end
-    pcall(function()
-        fRate:Set("В час: "..runsHr.." забегов")
-        fGoldHr:Set("Голды в час: "..goldHr..G)
-    end)
-end
-
-task.spawn(function()
-    while not UNLOADED do
-        task.wait(5)
-        if S.Farm then farmStatsTick() end
-    end
-end)
-
 UI.Farm = FT:CreateToggle({Name="Автофарм", CurrentValue=false, Callback=function(v)
     S.Farm = v
     if v then
         farmCF = nil; local h = HRP(); if h then farmCF = h.CFrame end
-        farmWas = true
-        farmHistory = {}
-        refGold()
-        lastGold = S.Gold or 0
-        fSt:Set("Работает...")
+        farmWas = true; S.Runs = 0; fCnt:Set("Забегов: 0"); fSt:Set("Работает...")
         if farmTh then task.cancel(farmTh) end
         farmTh = task.spawn(function()
             while S.Farm and not UNLOADED do
                 pcall(function()
                     local ch = LP.Character
-                    if not ch or not ch:FindFirstChild("HumanoidRootPart") then
-                        LP.CharacterAdded:Wait(); task.wait(0.5); ch = LP.Character
-                    end
+                    if not ch or not ch:FindFirstChild("HumanoidRootPart") then LP.CharacterAdded:Wait(); task.wait(0.3); ch = LP.Character end
                     if not ch then return end
                     local hr, hu = ch:FindFirstChild("HumanoidRootPart"), ch:FindFirstChildOfClass("Humanoid")
                     if not hr or not hu then task.wait(0.3) return end
-                    if hu.Health<=0 then
-                        hu.Died:Wait()
-                        task.wait(S.WaitDeath)
-                        LP.CharacterAdded:Wait()
-                        task.wait(0.5)
-                        if farmCF then
-                            local nh = HRP()
-                            if nh then pcall(function() nh.CFrame = farmCF end) end
-                        end
-                        return
-                    end
+                    if hu.Health<=0 then hu.Died:Wait(); task.wait(S.WaitDeath); return end
                     for _, p in ipairs(ch:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false end end
                     local nm = workspace:FindFirstChild("BoatStages") and workspace.BoatStages:FindFirstChild("NormalStages")
                     if not nm then return end
@@ -423,16 +382,9 @@ UI.Farm = FT:CreateToggle({Name="Автофарм", CurrentValue=false, Callback
                     if S.Farm and hu.Health>0 then
                         local ge = workspace:FindFirstChild("ClaimRiverResultsGold")
                         if ge then pcall(function() if ge:IsA("RemoteFunction") then ge:InvokeServer() else ge:FireServer() end end) end
-                        S.Runs = S.Runs + 1; fCnt:Set("Забегов: "..S.Runs)
-                        task.wait(1.0)
-                        refGold()
-                        local gained = (S.Gold or 0) - (lastGold or 0)
-                        if gained > 0 then
-                            table.insert(farmHistory, {t = tick(), runs = 1, gold = gained})
-                        end
-                        lastGold = S.Gold or 0
+                        S.Runs = S.Runs + 1; fCnt:Set("Забегов: "..S.Runs); task.wait(0.5)
                         if S.AutoRespawn and hu.Health>0 then hu.Health = 0 end
-                        task.wait(0.5)
+                        LP.CharacterAdded:Wait(); task.wait(0.5)
                     end
                 end)
                 task.wait(0.2)
@@ -448,11 +400,7 @@ FT:CreateSlider({Name="Задержка стадий", Range={0.1,1}, Increment=
 FT:CreateSlider({Name="Задержка сундука", Range={0.5,3}, Increment=0.1, Suffix="с", CurrentValue=1, Callback=function(v) S.ChestDelay=v end})
 FT:CreateSlider({Name="Ожидание смерти", Range={1,5}, Increment=0.5, Suffix="с", CurrentValue=2, Callback=function(v) S.WaitDeath=v end})
 FT:CreateToggle({Name="Авто-респавн", CurrentValue=true, Callback=function(v) S.AutoRespawn=v end})
-FT:CreateButton({Name="Сбросить статистику", Callback=function()
-    S.Runs=0; fCnt:Set("Забегов: 0")
-    farmHistory={}; refGold(); lastGold=S.Gold or 0
-    fRate:Set("В час: 0 забегов"); fGoldHr:Set("Голды в час: 0"..G)
-end})
+FT:CreateButton({Name="Сбросить статистику", Callback=function() S.Runs=0; fCnt:Set("Забегов: 0") end})
 FT:CreateDivider(); FT:CreateSection("Авто-сундуки")
 UI.AutoChest = FT:CreateToggle({Name="Авто-сундуки", CurrentValue=false, Callback=function(v) S.AutoChest=v end})
 FT:CreateButton({Name="Собрать сундуки", Callback=function()
@@ -820,9 +768,16 @@ local function fGold(a, nick)
     S.Gold = a
     RS:Notify({Title="RapyScript", Content=("Голда %s = %d"):format(target.Name, a), Duration=3})
 end
-GT:CreateInput({Name="Ник игрока (пусто = ты)", PlaceholderText="nick", RemoveTextAfterFocusLost=false, Callback=function(t) S.GoldNick = (t ~= "" and t or nil) end})
-GT:CreateInput({Name="Сколько голды выдать", PlaceholderText="999999", RemoveTextAfterFocusLost=false, Callback=function(t) local n=tonumber(t); if n then S.GoldVal = math.floor(n) end end})
-GT:CreateButton({Name="Выдать голду", Callback=function() fGold(S.GoldVal or 100000, S.GoldNick) end})
+
+GT:CreateInput({Name="Ник игрока (пусто = ты)", PlaceholderText="nick", RemoveTextAfterFocusLost=false, Callback=function(t)
+    S.GoldNick = (t ~= "" and t or nil)
+end})
+GT:CreateInput({Name="Сколько голды выдать", PlaceholderText="999999", RemoveTextAfterFocusLost=false, Callback=function(t)
+    local n = tonumber(t); if n then S.GoldVal = math.floor(n) end
+end})
+GT:CreateButton({Name="Выдать голду", Callback=function()
+    fGold(S.GoldVal or 100000, S.GoldNick)
+end})
 GT:CreateButton({Name="Фейк +100000 G (себе)", Callback=function()
     local data = LP:FindFirstChild("data") or LP:FindFirstChild("Data") or LP:FindFirstChild("stats") or LP:FindFirstChild("Stats")
     if not data then RS:Notify({Title="RapyScript", Content="data не найден", Duration=2}); return end
@@ -873,6 +828,7 @@ SetT:CreateToggle({Name="Anti-Void", CurrentValue=true, Callback=function(v) S.A
 SetT:CreateToggle({Name="Автозапуск (после ТП)", CurrentValue=getgenv().RapyAutoRun, Callback=function(v) setAuto(v) end})
 SetT:CreateToggle({Name="Auto-Rejoin (при дисконнекте)", CurrentValue=false, Callback=function(v) S.AutoRejoin=v end})
 SetT:CreateButton({Name="Rejoin сейчас", Callback=function() pcall(function() TP:Teleport(537413528, LP) end) end})
+
 SetT:CreateButton({Name="Скрыть Pine Tree", Callback=function()
     local g = findPineGui()
     if g then hidePineWindowOnly(g); S.HidePine = true; getgenv().RapyHidePine = true; RS:Notify({Title="RapyScript", Content="Pine Tree скрыт", Duration=2})
