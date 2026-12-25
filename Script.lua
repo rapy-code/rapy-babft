@@ -1,5 +1,5 @@
--- RapyScript v7.2 | BABFT FULL | TG: @mctirs_fnaf
-local V = "7.2"
+-- RapyScript v7.3 | BABFT FULL | TG: @mctirs_fnaf
+local V = "7.3"
 
 local RS = nil
 do
@@ -42,7 +42,8 @@ local S = {
     Gather=false, FreezeAll=false, FreezeTarget=false,
     Candy=false, HideUI=false, AntiAFK=true,
     HidePine=false,
-    GoldNick=nil, GoldVal=100000
+    GoldNick=nil, GoldVal=100000,
+    Skeleton=false, HUD=true
 }
 
 pcall(function()
@@ -55,7 +56,7 @@ end)
 
 local C, UNLOADED = {}, false
 local function trk(x) table.insert(C, x); return x end
-local espO, chD, btD = {}, {}, {}
+local espO, chD, btD, skelLines = {}, {}, {}, {}
 local shopGui, shopBox, shopBtn, buyDD, shopBtns = nil, nil, nil, nil, {}
 local specConn, selP, selQ, qRun = nil, nil, nil, false
 local cTh, cConn, cPool, cCnt = nil, nil, {}, {h=0,b=0,y=0,p=0}
@@ -76,6 +77,148 @@ local afkDestinations = {
     CFrame.new(-54.331871, -345.398346, 9488.60645, -0.98221302, 0, 0.187770084, 0, 1, 0, -0.187770084, 0, -0.98221302),
 }
 
+-- ===== WATERMARK =====
+local wmText = Drawing.new("Text")
+wmText.Text = "RapyScript v"..V.." | @mctirs_fnaf"
+wmText.Size = 18
+wmText.Color = Color3.fromRGB(255, 100, 200)
+wmText.Outline = true
+wmText.OutlineColor = Color3.fromRGB(0, 0, 0)
+wmText.Position = Vector2.new(10, 10)
+wmText.Visible = true
+local wmLine = Drawing.new("Line")
+wmLine.Color = Color3.fromRGB(255, 100, 200)
+wmLine.Thickness = 2
+wmLine.From = Vector2.new(10, 32)
+wmLine.To = Vector2.new(250, 32)
+wmLine.Visible = true
+
+-- ===== HUD =====
+local hudBg = Drawing.new("Square")
+hudBg.Filled = true
+hudBg.Color = Color3.fromRGB(0, 0, 0)
+hudBg.Transparency = 0.5
+hudBg.Thickness = 1
+hudBg.Position = Vector2.new(10, 45)
+hudBg.Size = Vector2.new(220, 110)
+hudBg.Visible = true
+
+local hudTitle = Drawing.new("Text")
+hudTitle.Text = "HUD"
+hudTitle.Size = 14
+hudTitle.Color = Color3.fromRGB(255, 100, 200)
+hudTitle.Outline = true
+hudTitle.OutlineColor = Color3.fromRGB(0, 0, 0)
+hudTitle.Position = Vector2.new(18, 48)
+hudTitle.Visible = true
+
+local hudFPS = Drawing.new("Text")
+hudFPS.Size = 16
+hudFPS.Color = Color3.fromRGB(0, 255, 0)
+hudFPS.Outline = true
+hudFPS.OutlineColor = Color3.fromRGB(0, 0, 0)
+hudFPS.Position = Vector2.new(18, 70)
+hudFPS.Visible = true
+
+local hudPing = Drawing.new("Text")
+hudPing.Size = 16
+hudPing.Color = Color3.fromRGB(255, 255, 0)
+hudPing.Outline = true
+hudPing.OutlineColor = Color3.fromRGB(0, 0, 0)
+hudPing.Position = Vector2.new(18, 92)
+hudPing.Visible = true
+
+local hudGold = Drawing.new("Text")
+hudGold.Size = 16
+hudGold.Color = Color3.fromRGB(255, 215, 0)
+hudGold.Outline = true
+hudGold.OutlineColor = Color3.fromRGB(0, 0, 0)
+hudGold.Position = Vector2.new(18, 114)
+hudGold.Visible = true
+
+local hudPos = Drawing.new("Text")
+hudPos.Size = 16
+hudPos.Color = Color3.fromRGB(200, 200, 255)
+hudPos.Outline = true
+hudPos.OutlineColor = Color3.fromRGB(0, 0, 0)
+hudPos.Position = Vector2.new(18, 136)
+hudPos.Visible = true
+
+local hudFpsCount, hudFpsTimer = 0, tick()
+local hudPingVal = 0
+
+-- ===== SKELETON BONES =====
+local skelBones = {
+    {"Head", "UpperTorso"}, {"UpperTorso", "LowerTorso"},
+    {"UpperTorso", "LeftUpperArm"}, {"LeftUpperArm", "LeftLowerArm"},
+    {"LeftLowerArm", "LeftHand"},
+    {"UpperTorso", "RightUpperArm"}, {"RightUpperArm", "RightLowerArm"},
+    {"RightLowerArm", "RightHand"},
+    {"LowerTorso", "LeftUpperLeg"}, {"LeftUpperLeg", "LeftLowerLeg"},
+    {"LeftLowerLeg", "LeftFoot"},
+    {"LowerTorso", "RightUpperLeg"}, {"RightUpperLeg", "RightLowerLeg"},
+    {"RightLowerLeg", "RightFoot"},
+}
+local function mkSkel(p)
+    if p == LP then return end
+    local t = {}
+    for i = 1, #skelBones do
+        local l = Drawing.new("Line")
+        l.Thickness = 1.5
+        l.Color = Color3.fromRGB(0, 255, 255)
+        l.Visible = false
+        t[i] = l
+    end
+    skelLines[p] = t
+end
+local function rmSkel(p)
+    if skelLines[p] then
+        for _, l in ipairs(skelLines[p]) do pcall(function() l:Remove() end) end
+        skelLines[p] = nil
+    end
+end
+local function renderSkeleton()
+    if not S.Skeleton then
+        for p, lines in pairs(skelLines) do
+            for _, l in ipairs(lines) do l.Visible = false end
+        end
+        return
+    end
+    local cam = workspace.CurrentCamera
+    for p, lines in pairs(skelLines) do
+        local ch = p.Character
+        if ch then
+            local parts = {}
+            for _, b in ipairs(skelBones) do
+                local a = ch:FindFirstChild(b[1])
+                local c = ch:FindFirstChild(b[2])
+                if a and c and a:IsA("BasePart") and c:IsA("BasePart") then
+                    parts[b] = {a.Position, c.Position}
+                end
+            end
+            for i, b in ipairs(skelBones) do
+                local l = lines[i]
+                local seg = parts[b]
+                if seg then
+                    local ap, aOn = cam:WorldToViewportPoint(seg[1])
+                    local cp, cOn = cam:WorldToViewportPoint(seg[2])
+                    if aOn and cOn then
+                        l.From = Vector2.new(ap.X, ap.Y)
+                        l.To = Vector2.new(cp.X, cp.Y)
+                        l.Visible = true
+                    else
+                        l.Visible = false
+                    end
+                else
+                    l.Visible = false
+                end
+            end
+        else
+            for _, l in ipairs(lines) do l.Visible = false end
+        end
+    end
+end
+
 -- ===== УТИЛИТЫ КЛИКА / ВВОДА =====
 local function realClick(btn)
     if not btn or not btn.Parent then return false end
@@ -94,10 +237,8 @@ end
 local function setTextBox(box, text)
     if not box then return false end
     local ok = pcall(function() box.Text = tostring(text) end)
-    -- клик по TextBox, чтобы дать фокус
     realClick(box)
     task.wait(0.1)
-    -- если доступен firesignal FocusLost — дергаем
     if firesignal then
         pcall(function() firesignal(box.FocusLost, true) end)
     end
@@ -107,9 +248,7 @@ end
 
 local function clickButton(btn)
     if not btn then return false end
-    -- 1) Сначала пробуем реальный клик через VIM (самый надёжный)
     if realClick(btn) then return true end
-    -- 2) Fallback: getconnections
     if getconnections then
         for _, sigName in ipairs({"MouseButton1Click", "Activated", "MouseButton1Down"}) do
             local sig = btn[sigName]
@@ -128,14 +267,12 @@ local function clickButton(btn)
             end
         end
     end
-    -- 3) Fallback: firesignal
     if firesignal then
         for _, sigName in ipairs({"MouseButton1Click", "Activated", "MouseButton1Down"}) do
             local sig = btn[sigName]
             if sig then pcall(function() firesignal(sig) end); return true end
         end
     end
-    -- 4) Fallback: прямой Fire (редко, но бывает)
     return pcall(function() btn.MouseButton1Click:Fire() end)
 end
 
@@ -303,6 +440,18 @@ local function unload()
     C = {}
     for _, list in pairs({espO, chD, btD}) do for _, d in pairs(list) do for _, o in pairs(d) do pcall(function() o:Remove() end) end end end
     espO, chD, btD = {}, {}, {}
+    for p, lines in pairs(skelLines) do
+        for _, l in ipairs(lines) do pcall(function() l:Remove() end) end
+    end
+    skelLines = {}
+    pcall(function() wmText:Remove() end)
+    pcall(function() wmLine:Remove() end)
+    pcall(function() hudBg:Remove() end)
+    pcall(function() hudTitle:Remove() end)
+    pcall(function() hudFPS:Remove() end)
+    pcall(function() hudPing:Remove() end)
+    pcall(function() hudGold:Remove() end)
+    pcall(function() hudPos:Remove() end)
     for _, o in ipairs(CG:GetChildren()) do
         if o.Name~="Rayfield" and o.Name~="RapyScript" and isOurs(o.Name) then pcall(function() o:Destroy() end) end
     end
@@ -510,7 +659,6 @@ end})
 FT:CreateToggle({Name="Скрывать Backpack", CurrentValue=false, Callback=function(v) S.HideUI=v; pcall(function() SG:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, not v) end) end})
 FT:CreateToggle({Name="Anti-AFK", CurrentValue=true, Callback=function(v) S.AntiAFK=v end})
 
--- AFK Anti-AFK клавиша K (VirtualInputManager)
 task.spawn(function()
     while not UNLOADED do
         task.wait(10)
@@ -523,7 +671,6 @@ task.spawn(function()
     end
 end)
 
--- Респавн во время AFK-фарма — перезапуск цикла
 trk(LP.CharacterAdded:Connect(function()
     if afkRunning and not UNLOADED then
         task.wait(1)
@@ -534,7 +681,7 @@ trk(LP.CharacterAdded:Connect(function()
     end
 end))
 
--- 2. МАГАЗИН (ИСПРАВЛЕНО)
+-- 2. МАГАЗИН
 local ST = W:CreateTab("Магазин", 4483362458)
 local stL, pL, cL, gL, vL = ST:CreateLabel("Статус: загрузка..."), ST:CreateLabel("Цена: "..PRICE..G), ST:CreateLabel("Покупка: 1 × "..PRICE.." = "..PRICE.."G"), ST:CreateLabel("Голда: ..."), ST:CreateLabel("Вердикт: —")
 local qtyIn = ST:CreateInput({Name="Сколько ёлок купить", PlaceholderText="Например: 25", RemoveTextAfterFocusLost=false, Callback=function(t) local n=tonumber(t); if n and n>=1 then S.Qty=math.floor(n) end end})
@@ -549,7 +696,6 @@ local function updShop()
 end
 task.spawn(function() while not UNLOADED do task.wait(0.4); refGold(); updShop() end end)
 
--- Обновление ссылок на shopGui/shopBox/shopBtn
 local function refreshShopRefs()
     shopGui = findShop()
     if not shopGui then return false end
@@ -564,7 +710,6 @@ local function refreshShopRefs()
     return shopBox ~= nil and shopBtn ~= nil
 end
 
--- ПРЯМАЯ ПОКУПКА через RemoteEvent (fallback)
 local function buyViaRemote(qty)
     local ev = workspace:FindFirstChild("ItemBoughtFromShop")
     if not ev then return false end
@@ -583,10 +728,7 @@ ST:CreateButton({Name="Купить ёлки", Callback=function()
     refGold(); updShop()
     local need = S.Qty * PRICE
     if S.Gold>0 and S.Gold<need then RS:Notify({Title="RapyScript", Content=string.format("НЕ хватает ❌ (%d/%d)", S.Gold, need), Duration=4}); return end
-
-    -- 1) Пробуем обновить ссылки
     if not refreshShopRefs() then
-        -- 2) Fallback: прямой RemoteEvent
         if buyViaRemote(S.Qty) then
             RS:Notify({Title="RapyScript", Content=string.format("Куплено через Remote: %d × %d = %d %s", S.Qty, PRICE, need, G), Duration=3})
             return
@@ -594,15 +736,10 @@ ST:CreateButton({Name="Купить ёлки", Callback=function()
         RS:Notify({Title="RapyScript", Content="Магазин не готов (ни GUI, ни Remote)", Duration=3})
         return
     end
-
-    -- Вводим количество в TextBox
     setTextBox(shopBox, S.Qty)
     task.wait(0.15)
-
-    -- Кликаем по кнопке покупки
     clickButton(shopBtn)
     task.wait(0.2)
-
     RS:Notify({Title="RapyScript", Content=string.format("Куплено %d × %d = %d %s", S.Qty, PRICE, need, G), Duration=3})
 end})
 ST:CreateButton({Name="Тест: инфо о магазине", Callback=function()
@@ -815,6 +952,8 @@ VT:CreateToggle({Name="Имя", CurrentValue=true, Callback=function(v) S.Name=v
 VT:CreateToggle({Name="Линия", CurrentValue=true, Callback=function(v) S.Line=v end})
 VT:CreateToggle({Name="HP", CurrentValue=true, Callback=function(v) S.HP=v end})
 VT:CreateToggle({Name="Дистанция", CurrentValue=true, Callback=function(v) S.Dist=v end})
+VT:CreateToggle({Name="Skeleton ESP", CurrentValue=false, Callback=function(v) S.Skeleton=v end})
+VT:CreateToggle({Name="HUD (FPS/ping/голда/позиция)", CurrentValue=true, Callback=function(v) S.HUD=v end})
 VT:CreateDivider(); VT:CreateSection("ESP стрелка за экраном")
 VT:CreateToggle({Name="Стрелка за экраном", CurrentValue=false, Callback=function(v) S.OffscreenArrow=v end})
 VT:CreateSlider({Name="Дистанция стрелки от края", Range={20,120}, Increment=5, CurrentValue=40, Callback=function(v) S.ArrowMargin=v end})
@@ -999,6 +1138,8 @@ end
 local function rmESP(p) if espO[p] then for _,o in pairs(espO[p]) do o:Remove() end; espO[p]=nil end end
 for _,p in ipairs(P:GetPlayers()) do mkESP(p) end
 trk(P.PlayerAdded:Connect(mkESP)); trk(P.PlayerRemoving:Connect(rmESP))
+for _,p in ipairs(P:GetPlayers()) do mkSkel(p) end
+trk(P.PlayerAdded:Connect(mkSkel)); trk(P.PlayerRemoving:Connect(rmSkel))
 local function mkCh(p)
     local d=chD[p]; if not d then d={Box=Drawing.new("Square"), Text=Drawing.new("Text")}; d.Box.Thickness=1; d.Box.Color=Color3.fromRGB(255,215,0); d.Text.Size=14; d.Text.Center=true; d.Text.Outline=true; d.Text.Color=Color3.fromRGB(255,230,100); chD[p]=d end; return d
 end
@@ -1145,6 +1286,34 @@ trk(R.RenderStepped:Connect(function()
         end
         for p,d in pairs(btD) do if not seen[p] then d.Text.Visible=false; if not p.Parent then d.Text:Remove(); btD[p]=nil end end end
     else for _,d in pairs(btD) do d.Text.Visible=false end end
+    -- HUD update
+    if S.HUD then
+        hudBg.Visible = true; hudTitle.Visible = true
+        hudFPS.Visible = true; hudPing.Visible = true; hudGold.Visible = true; hudPos.Visible = true
+        hudFpsCount = hudFpsCount + 1
+        local now = tick()
+        if now - hudFpsTimer >= 1 then
+            local fps = hudFpsCount / (now - hudFpsTimer)
+            hudFpsCount = 0; hudFpsTimer = now
+            hudFPS.Text = string.format("FPS: %d", math.floor(fps))
+            pcall(function()
+                local stats = game:GetService("Stats")
+                local p = stats:FindFirstChild("Network") and stats.Network:FindFirstChild("Ping")
+                if p then hudPingVal = math.floor(p.Value) end
+            end)
+            hudPing.Text = string.format("Ping: %d ms", hudPingVal)
+            hudGold.Text = string.format("Gold: %d G", S.Gold or 0)
+            local h = HRP()
+            if h then
+                local p = h.Position
+                hudPos.Text = string.format("Pos: %.0f, %.0f, %.0f", p.X, p.Y, p.Z)
+            end
+        end
+    else
+        hudBg.Visible = false; hudTitle.Visible = false
+        hudFPS.Visible = false; hudPing.Visible = false; hudGold.Visible = false; hudPos.Visible = false
+    end
+    renderSkeleton()
 end))
 
 -- ФОНОВЫЕ ЦИКЛЫ
@@ -1236,4 +1405,4 @@ task.spawn(function()
     end
 end)
 
-RS:Notify({Title="RapyScript", Content="Обновление "..V.." - загружен. TG: @mctirs_fnaf1", Duration=5})
+RS:Notify({Title="RapyScript", Content="Обновление "..V.." - загружен. TG: @mctirs_fnaf", Duration=5})
