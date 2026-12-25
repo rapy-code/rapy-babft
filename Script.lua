@@ -195,16 +195,20 @@ local function findShop()
             for _, g in ipairs(c:GetChildren()) do
                 if g:IsA("ScreenGui") and not isOurs(g.Name) then
                     local gn = g.Name:lower()
-                    if gn:find("shop") or gn:find("store") or gn:find("магаз") then return g end
-                    local hasShopText, hasTextBox = false, false
-                    for _, d in ipairs(g:GetDescendants()) do
-                        if d:IsA("TextBox") then hasTextBox = true end
-                        if d:IsA("TextLabel") or d:IsA("TextButton") then
-                            local t = tostring(d.Text):lower()
-                            if t:find("pinetree") or t:find("pine tree") or t:find("buy pine") or t:find("ёлки") or t:find("елки") or t:find("shop") or t:find("магазин") or t:find("купить") then hasShopText = true end
+                    if gn:find("scarab") or gn:find("autofarm") then
+                        -- пропускаем GUI Scarab
+                    else
+                        if gn:find("shop") or gn:find("store") or gn:find("магаз") then return g end
+                        local hasShopText, hasTextBox = false, false
+                        for _, d in ipairs(g:GetDescendants()) do
+                            if d:IsA("TextBox") then hasTextBox = true end
+                            if d:IsA("TextLabel") or d:IsA("TextButton") then
+                                local t = tostring(d.Text):lower()
+                                if t:find("pinetree") or t:find("pine tree") or t:find("buy pine") or t:find("ёлки") or t:find("елки") or t:find("shop") or t:find("магазин") or t:find("купить") then hasShopText = true end
+                            end
                         end
+                        if hasShopText and hasTextBox then return g end
                     end
-                    if hasShopText and hasTextBox then return g end
                 end
             end
         end
@@ -284,23 +288,42 @@ end
 
 local function readGold()
     local f = nil
+
+    -- 1. data.gold (IntValue / NumberValue / StringValue)
     pcall(function()
         local df = LP:FindFirstChild("data") or LP:FindFirstChild("Data") or LP:FindFirstChild("stats") or LP:FindFirstChild("Stats")
         if df then
             local gv = df:FindFirstChild("gold") or df:FindFirstChild("Gold")
-            if gv and (gv:IsA("IntValue") or gv:IsA("NumberValue")) then
-                f = math.floor(gv.Value)
-                return
+            if gv then
+                if gv:IsA("IntValue") or gv:IsA("NumberValue") then
+                    f = math.floor(gv.Value)
+                    return
+                elseif gv:IsA("StringValue") then
+                    f = math.floor(tonumber(gv.Value) or 0)
+                    return
+                end
             end
             for _, d in ipairs(df:GetDescendants()) do
                 if d:IsA("IntValue") or d:IsA("NumberValue") then
                     local nl = d.Name:lower()
                     if nl:find("gold") then f = math.floor(d.Value); return end
+                elseif d:IsA("StringValue") then
+                    local nl = d.Name:lower()
+                    if nl:find("gold") then f = math.floor(tonumber(d.Value) or 0); return end
                 end
             end
         end
     end)
     if f then return f end
+
+    -- 2. Attribute на игроке
+    pcall(function()
+        local a = LP:GetAttribute("gold") or LP:GetAttribute("Gold")
+        if a then f = math.floor(a); return end
+    end)
+    if f then return f end
+
+    -- 3. leaderstats fallback
     pcall(function()
         local ls = LP:FindFirstChild("leaderstats")
         if ls then
@@ -308,10 +331,14 @@ local function readGold()
                 if v:IsA("IntValue") or v:IsA("NumberValue") then
                     local nl = v.Name:lower()
                     if nl:find("gold") or nl:find("coin") or nl:find("money") then f = math.floor(v.Value); return end
+                elseif v:IsA("StringValue") then
+                    local nl = v.Name:lower()
+                    if nl:find("gold") or nl:find("coin") or nl:find("money") then f = math.floor(tonumber(v.Value) or 0); return end
                 end
             end
         end
     end)
+
     return f or S.Gold
 end
 local function refGold() local g = readGold(); if g then S.Gold = g end end
@@ -570,7 +597,6 @@ local function updShop()
     end)
 end
 task.spawn(function() while not UNLOADED do task.wait(0.4); refGold(); updShop() end end)
-
 
 ST:CreateButton({Name="Купить ёлки", Callback=function()
     if qtyIn and qtyIn.Text then local n=tonumber(qtyIn.Text); if n and n>=1 then S.Qty=math.floor(n) end end
