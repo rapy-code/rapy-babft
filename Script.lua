@@ -527,7 +527,14 @@ local function readGold()
 end
 local function refGold() local g = readGold(); if g then S.Gold = g end end
 
-local W = RS:CreateWindow({ Name = "RapyScript", LoadingTitle = "RapyScript", LoadingSubtitle = "v"..V.." | TG: @mctirs_fnaf", KeySystem = false })
+-- ===== ОКНО RAYFIELD (с ToggleKeybind = R) =====
+local W = RS:CreateWindow({
+    Name = "RapyScript",
+    LoadingTitle = "RapyScript",
+    LoadingSubtitle = "v"..V.." | TG: @mctirs_fnaf",
+    KeySystem = false,
+    ToggleKeybind = Enum.KeyCode.R,
+})
 
 -- ===== СКРЫВАЕМ СТАРУЮ КНОПКУ =====
 local function hideOldRapyBtn()
@@ -563,46 +570,61 @@ task.spawn(function()
     end
 end)
 
--- ===== КНОПКА "R" В TOPBAR (ИСПРАВЛЕНО) =====
+-- ===== КНОПКА "R" В TOPBAR (ПОДОГНАНО ПОД ИКОНКИ ROBLOX) =====
 local rBtnGui = Instance.new("ScreenGui")
 rBtnGui.Name = "RapyRButton"
 rBtnGui.ResetOnSpawn = false
-rBtnGui.IgnoreGuiInset = true
+rBtnGui.IgnoreGuiInset = false
 rBtnGui.DisplayOrder = 999
 rBtnGui.Parent = CG
 
+local function getTopInset()
+    local ok, inset = pcall(function()
+        return game:GetService("GuiService"):GetGuiInset()
+    end)
+    if ok and inset then return inset.Y end
+    return 36
+end
+
 local rBtn = Instance.new("TextButton")
 rBtn.Name = "RapyRBtn"
-rBtn.Size = UDim2.new(0, 36, 0, 36)
+rBtn.Size = UDim2.new(0, 34, 0, 34)
 rBtn.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
 rBtn.BackgroundTransparency = 0.1
 rBtn.BorderSizePixel = 0
 rBtn.Text = "R"
 rBtn.TextColor3 = Color3.fromRGB(255, 215, 0)
-rBtn.TextSize = 20
+rBtn.TextSize = 18
 rBtn.Font = Enum.Font.GothamBold
 rBtn.AutoButtonColor = true
 rBtn.Active = true
 rBtn.ZIndex = 100
-rBtn.Position = UDim2.new(0, 150, 0, 8)
+rBtn.Position = UDim2.new(0, 154, 0, (getTopInset() - 34) / 2 + 4)
 rBtn.Parent = rBtnGui
 
 local rCorner = Instance.new("UICorner")
 rCorner.CornerRadius = UDim.new(1, 0)
 rCorner.Parent = rBtn
+
 local rStroke = Instance.new("UIStroke")
 rStroke.Color = Color3.fromRGB(255, 215, 0)
 rStroke.Thickness = 1.5
 rStroke.Transparency = 0.4
 rStroke.Parent = rBtn
 
+local function fixRPos()
+    rBtn.Position = UDim2.new(0, 154, 0, (getTopInset() - 34) / 2 + 4)
+end
+fixRPos()
+U:GetPropertyChangedSignal("ViewportSize"):Connect(fixRPos)
+
 local function openRapyMenu()
     pcall(function()
         if RayfieldLib then
             if type(RayfieldLib.Toggle) == "function" then RayfieldLib:Toggle(); return true end
+            if type(RayfieldLib.SetVisible) == "function" then RayfieldLib:SetVisible(true); return true end
             if type(RayfieldLib.Open) == "function" then RayfieldLib:Open(); return true end
             if type(RayfieldLib.Show) == "function" then RayfieldLib:Show(); return true end
-            if type(RayfieldLib.SetVisible) == "function" then RayfieldLib:SetVisible(true); return true end
         end
         for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
             if c then
@@ -617,7 +639,7 @@ local function openRapyMenu()
                                 o.Visible = true
                                 if o.Parent and o.Parent:IsA("GuiObject") then o.Parent.Visible = true end
                                 clickButton(o)
-                                task.wait(0.1)
+                                task.wait(0.15)
                                 return true
                             end
                         end
