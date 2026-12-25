@@ -1,5 +1,5 @@
--- RapyScript v9.1 | BABFT FULL | TG: @mctirs_fnaf
-local V = "9.1"
+-- RapyScript v9.2 | BABFT FULL | TG: @mctirs_fnaf
+local V = "9.2"
 
 local RS = nil
 do
@@ -633,40 +633,40 @@ end
 
 local function forceToggleRayfield()
     print("[RapyR] === Клик ===")
-    warn("[RapyR] === Клик ===")
-
-    print("[RapyR] RS =", tostring(RS), "type =", type(RS))
+    print("[RapyR] RS=" .. tostring(RS) .. " type=" .. type(RS))
 
     if RS then
         if type(RS.Toggle) == "function" then
-            print("[RapyR] Вызываю RS:Toggle()")
+            print("[RapyR] Зову RS:Toggle()")
             local ok, err = pcall(function() RS:Toggle() end)
-            print("[RapyR] RS:Toggle результат:", ok, err)
+            print("[RapyR] Toggle ok=" .. tostring(ok) .. " err=" .. tostring(err))
             if ok then return end
         else
-            print("[RapyR] RS.Toggle нет, type =", type(RS.Toggle))
+            print("[RapyR] RS.Toggle нет (type=" .. type(RS.Toggle) .. ")")
         end
 
         if type(RS.Open) == "function" then
-            print("[RapyR] Вызываю RS:Open()")
+            print("[RapyR] Зову RS:Open()")
             local ok, err = pcall(function() RS:Open() end)
-            print("[RapyR] RS:Open результат:", ok, err)
+            print("[RapyR] Open ok=" .. tostring(ok) .. " err=" .. tostring(err))
             if ok then return end
         end
 
         if type(RS.Show) == "function" then
-            print("[RapyR] Вызываю RS:Show()")
+            print("[RapyR] Зову RS:Show()")
             local ok, err = pcall(function() RS:Show() end)
-            print("[RapyR] RS:Show результат:", ok, err)
+            print("[RapyR] Show ok=" .. tostring(ok) .. " err=" .. tostring(err))
             if ok then return end
         end
+    else
+        print("[RapyR] RS == nil!")
     end
 
     local guis = getAllRayfieldGuis()
-    print("[RapyR] Найдено GUI Rayfield:", #guis)
+    print("[RapyR] GUI найдено: " .. tostring(#guis))
     if #guis > 0 then
         for _, g in ipairs(guis) do
-            print("[RapyR] GUI:", g.Name, "Enabled=", g.Enabled)
+            print("[RapyR] GUI: " .. g.Name .. " Enabled=" .. tostring(g.Enabled))
             local mainFrame = nil
             for _, d in ipairs(g:GetDescendants()) do
                 if d:IsA("Frame") and d.Size.X.Offset > 150 and d.Size.Y.Offset > 150 then
@@ -675,16 +675,16 @@ local function forceToggleRayfield()
             end
             if mainFrame then
                 mainFrame.Visible = not mainFrame.Visible
-                print("[RapyR] Переключён Frame:", mainFrame.Visible, "в", g.Name)
+                print("[RapyR] Frame=" .. tostring(mainFrame.Visible) .. " в " .. g.Name)
             else
                 g.Enabled = not g.Enabled
-                print("[RapyR] Переключён Enabled:", g.Enabled, "в", g.Name)
+                print("[RapyR] Enabled=" .. tostring(g.Enabled) .. " в " .. g.Name)
             end
         end
         return
     end
 
-    print("[RapyR] GUI не найдено, ищу кнопку Show Rayfield...")
+    print("[RapyR] GUI нет, ищу Show Rayfield...")
     for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
         if c then
             for _, o in ipairs(c:GetDescendants()) do
@@ -694,7 +694,7 @@ local function forceToggleRayfield()
                         local tl = t:lower()
                         if tl:find("show rayfield") or tl:find("hide rayfield")
                         or tl:find("открыть rapyscript") or tl:find("скрыть rapyscript") then
-                            print("[RapyR] Жмём скрытую кнопку:", t)
+                            print("[RapyR] Жму: " .. t)
                             o.Visible = true
                             if o.Parent and o.Parent:IsA("GuiObject") then o.Parent.Visible = true end
                             clickButton(o)
