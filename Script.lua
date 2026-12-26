@@ -88,7 +88,7 @@ local pill = Instance.new("Frame")
 pill.Name = "TopPill"
 pill.Size = UDim2.new(0, 0, 0, 34)
 pill.AutomaticSize = Enum.AutomaticSize.X
-pill.Position = UDim2.new(0.5, 0, 0, 8) -- HUD ПОДНЯТ
+pill.Position = UDim2.new(0.5, 0, 0, 8)
 pill.AnchorPoint = Vector2.new(0.5, 0)
 pill.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
 pill.BackgroundTransparency = 0.25
@@ -176,7 +176,7 @@ timeIconLbl.Text = "T"
 local tpsPill = Instance.new("Frame")
 tpsPill.Name = "TpsPill"
 tpsPill.Size = UDim2.new(0, 100, 0, 26)
-tpsPill.Position = UDim2.new(0.5, 0, 0, 46) -- TPS ПОДНЯТ
+tpsPill.Position = UDim2.new(0.5, 0, 0, 46)
 tpsPill.AnchorPoint = Vector2.new(0.5, 0)
 tpsPill.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
 tpsPill.BackgroundTransparency = 0.25
@@ -224,6 +224,50 @@ tpsText.Parent = tpsPill
 local hudFpsCount, hudFpsTimer = 0, tick()
 local hudPingVal = 0
 local hudStartTime = tick()
+
+-- ===== HUD = КЛИКАБЕЛЬНЫЙ (открывает/закрывает RapyScript) =====
+local rapyWindow = nil
+local function findRapyWindow()
+    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
+        if c then
+            for _, g in ipairs(c:GetChildren()) do
+                if g:IsA("ScreenGui") and (g.Name == "Rayfield" or g.Name:find("Rayfield")) then
+                    return g
+                end
+            end
+        end
+    end
+end
+
+local function toggleRapyWindow()
+    if not rapyWindow or not rapyWindow.Parent then
+        rapyWindow = findRapyWindow()
+    end
+    if rapyWindow then
+        rapyWindow.Enabled = not rapyWindow.Enabled
+    end
+end
+
+local function makeHudClickable(frame)
+    if not frame or frame:GetAttribute("RapyClickable") then return end
+    frame:SetAttribute("RapyClickable", true)
+    frame.Active = true
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 1, 0)
+    btn.BackgroundTransparency = 1
+    btn.Text = ""
+    btn.ZIndex = 10
+    btn.Parent = frame
+    btn.MouseButton1Click:Connect(function()
+        toggleRapyWindow()
+    end)
+end
+
+task.spawn(function()
+    task.wait(1)
+    makeHudClickable(pill)
+    makeHudClickable(tpsPill)
+end)
 
 -- ===== SKELETON BONES =====
 local skelBones = {
@@ -578,65 +622,6 @@ end
 local function refGold() local g = readGold(); if g then S.Gold = g end end
 
 local W = RS:CreateWindow({ Name = "RapyScript", LoadingTitle = "RapyScript", LoadingSubtitle = "v"..V.." | TG: @mctirs_fnaf", KeySystem = false })
-
--- ===== RAYFIELD BUTTON FIX + SHOW BELOW TPS =====
-local function fixRayfieldButton()
-    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
-        if c then
-            for _, o in ipairs(c:GetDescendants()) do
-                if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
-                    local ok, t = pcall(function() return o.Text end)
-                    if ok and type(t) == "string" then
-                        if t == "Rayfield Keybind" then o.Text = "RapyScript Keybind"
-                        elseif t == "Show Rayfield" then o.Text = "Открыть RapyScript"
-                        elseif t == "Hide Rayfield" then o.Text = "Скрыть RapyScript"
-                        elseif t == "Show RapyScript" then o.Text = "Открыть RapyScript"
-                        elseif t == "Hide RapyScript" then o.Text = "Скрыть RapyScript"
-                        elseif t:find("Rayfield") then o.Text = t:gsub("Rayfield", "RapyScript")
-                        elseif t:lower() == "button" then o.Visible = false; o.TextTransparency = 1 end
-                    end
-                end
-            end
-
-            for _, o in ipairs(c:GetDescendants()) do
-                if o:IsA("TextButton") or o:IsA("ImageButton") then
-                    local ok, t = pcall(function() return o.Text end)
-                    if ok and type(t) == "string" and (t == "Открыть RapyScript" or t == "Скрыть RapyScript" or t == "RapyScript Keybind") then
-                        local target = o
-                        local p = o.Parent
-                        if p and p:IsA("Frame") then
-                            local sz = p.Size
-                            if sz.X.Offset <= 260 and sz.Y.Offset <= 80 then
-                                target = p
-                            end
-                        end
-                        for _, d in ipairs(target:GetDescendants()) do
-                            if d:IsA("UIListLayout") then pcall(function() d.Enabled = false end) end
-                        end
-                        pcall(function()
-                            target.AnchorPoint = Vector2.new(0.5, 0)
-                            target.Position = UDim2.new(0.5, 0, 0, 130) -- НИЖЕ TPS-ПИЛЮЛИ
-                            target.AutomaticSize = Enum.AutomaticSize.None
-                        end)
-                        if target ~= o then
-                            pcall(function()
-                                o.AnchorPoint = Vector2.new(0.5, 0)
-                                o.Position = UDim2.new(0.5, 0, 0, 0)
-                            end)
-                        end
-                    end
-                end
-            end
-        end
-    end
-end
-
-task.spawn(function()
-    for _ = 1, 120 do
-        task.wait(0.5); if UNLOADED then break end
-        pcall(fixRayfieldButton)
-    end
-end)
 
 -- 1. FARM (AFK)
 local FT = W:CreateTab("Фарм", 4483362458)
@@ -1471,13 +1456,6 @@ task.spawn(function()
     end
 end)
 
-task.spawn(function()
-    while not UNLOADED do
-        task.wait(0.5)
-        pcall(fixRayfieldButton)
-    end
-end)
-
 -- ============================================================
 -- SHOP LOAD + PINE TREE
 -- ============================================================
@@ -1522,4 +1500,4 @@ task.spawn(function()
     end
 end)
 
-RS:Notify({Title="RapyScript", Content="Обновление "..V.." - загруж929ен. TG: @mctirs_fnaf", Duration=5})
+RS:Notify({Title="RapyScript", Content="Обновле8ние "..V.." - загружен. TG: @mctirs_fnaf", Duration=5})
