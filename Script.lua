@@ -1,5 +1,5 @@
 -- RapyScript v7.8 | BABFT FULL | TG: @mctirs_fnaf
-local V = "7.8"
+local V = "7.9"
 
 local RS = nil
 do
@@ -225,7 +225,7 @@ local hudFpsCount, hudFpsTimer = 0, tick()
 local hudPingVal = 0
 local hudStartTime = tick()
 
--- ===== HUD = КЛИКАБЕЛЬНЫЙ (открывает/закрывает RapyScript) =====
+-- ===== HUD КЛИКАБЕЛЬНЫЙ + ПРИНУДИТЕЛЬНАЯ ФИКСАЦИЯ ПО ЦЕНТРУ =====
 local rapyWindow = nil
 local function findRapyWindow()
     for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
@@ -268,6 +268,30 @@ task.spawn(function()
     makeHudClickable(pill)
     makeHudClickable(tpsPill)
 end)
+
+-- ПРИНУДИТЕЛЬНО держим HUD по центру и скрываем кнопку "Show Rayfield"
+local function enforceHud()
+    pcall(function()
+        pill.Position = UDim2.new(0.5, 0, 0, 8)
+        pill.AnchorPoint = Vector2.new(0.5, 0)
+        tpsPill.Position = UDim2.new(0.5, 0, 0, 46)
+        tpsPill.AnchorPoint = Vector2.new(0.5, 0)
+    end)
+    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
+        if c then
+            for _, o in ipairs(c:GetDescendants()) do
+                if o:IsA("TextButton") or o:IsA("ImageButton") or o:IsA("TextLabel") then
+                    local ok, t = pcall(function() return o.Text end)
+                    if ok and type(t) == "string" then
+                        if t == "Show Rayfield" or t == "Show RapyScript" or t == "Rayfield Keybind" then
+                            pcall(function() o.Visible = false; o.TextTransparency = 1; o.BackgroundTransparency = 1 end)
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
 
 -- ===== SKELETON BONES =====
 local skelBones = {
@@ -1241,6 +1265,7 @@ end
 -- MAIN LOOP
 trk(R.RenderStepped:Connect(function()
     if UNLOADED then return end
+    pcall(enforceHud)
     if S.ClickTP and U:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
         local mx, my = U:GetMouseLocation().X, U:GetMouseLocation().Y
         for p,d in pairs(espO) do
@@ -1500,4 +1525,4 @@ task.spawn(function()
     end
 end)
 
-RS:Notify({Title="RapyScript", Content="Обновле8ние "..V.." - загружен. TG: @mctirs_fnaf", Duration=5})
+RS:Notify({Title="RapyScript", Content="Обновление "..V.." - загружен. TG: @mctirs_fnaf", Duration=5})1qq
