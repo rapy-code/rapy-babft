@@ -1,5 +1,5 @@
--- RapyScript v7.8 | BABFT FULL | TG: @mctirs_fnaf
-local V = "7.9"
+-- RapyScript v7.8 FIXED | BABFT | TG: @mctirs_fnaf
+local V = "7.8"
 
 local RS = nil
 do
@@ -15,7 +15,7 @@ end
 if not RS then
     pcall(function()
         game:GetService("StarterGui"):SetCore("SendNotification", {
-            Title = "RapyScript", Text = "Rayfield не загрузился (SslConnectFail). Включи VPN / WARP и перезапусти.", Duration = 10
+            Title = "RapyScript", Text = "Rayfield не загрузился. Включи VPN / WARP и перезапусти.", Duration = 10
         })
     end)
     return
@@ -65,7 +65,7 @@ local wwPart, bBV, bRoot, cham = nil, nil, nil, nil
 local fpsList, origShadows = {}, L.GlobalShadows
 local UI = {}
 
--- ===== AFK FARM STATE =====
+-- ===== AFK FARM =====
 local afkRunning = false
 local afkThread = nil
 local afkGravityNormal = workspace.Gravity
@@ -77,11 +77,12 @@ local afkDestinations = {
     CFrame.new(-54.331871, -345.398346, 9488.60645, -0.98221302, 0, 0.187770084, 0, 1, 0, -0.187770084, 0, -0.98221302),
 }
 
--- ===== BEAUTIFUL HUD =====
+-- ===== HUD =====
 local hudGui = Instance.new("ScreenGui")
 hudGui.Name = "RapyHUD"
 hudGui.ResetOnSpawn = false
 hudGui.IgnoreGuiInset = true
+hudGui.DisplayOrder = 999
 hudGui.Parent = CG
 
 local pill = Instance.new("Frame")
@@ -95,24 +96,15 @@ pill.BackgroundTransparency = 0.25
 pill.BorderSizePixel = 0
 pill.ClipsDescendants = true
 pill.Parent = hudGui
-local pillCorner = Instance.new("UICorner")
-pillCorner.CornerRadius = UDim.new(0, 17)
-pillCorner.Parent = pill
-local pillStroke = Instance.new("UIStroke")
-pillStroke.Color = Color3.fromRGB(60, 60, 70)
-pillStroke.Thickness = 1
-pillStroke.Transparency = 0.4
-pillStroke.Parent = pill
+local pillCorner = Instance.new("UICorner"); pillCorner.CornerRadius = UDim.new(0, 17); pillCorner.Parent = pill
+local pillStroke = Instance.new("UIStroke"); pillStroke.Color = Color3.fromRGB(60, 60, 70); pillStroke.Thickness = 1; pillStroke.Transparency = 0.4; pillStroke.Parent = pill
 local pillLayout = Instance.new("UIListLayout")
 pillLayout.FillDirection = Enum.FillDirection.Horizontal
 pillLayout.Padding = UDim.new(0, 6)
 pillLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 pillLayout.SortOrder = Enum.SortOrder.LayoutOrder
 pillLayout.Parent = pill
-local pillPadding = Instance.new("UIPadding")
-pillPadding.PaddingLeft = UDim.new(0, 10)
-pillPadding.PaddingRight = UDim.new(0, 10)
-pillPadding.Parent = pill
+local pillPadding = Instance.new("UIPadding"); pillPadding.PaddingLeft = UDim.new(0, 10); pillPadding.PaddingRight = UDim.new(0, 10); pillPadding.Parent = pill
 
 local function makeHudItem(order, iconColor, textColor, initText)
     local item = Instance.new("Frame")
@@ -137,9 +129,7 @@ local function makeHudItem(order, iconColor, textColor, initText)
     icon.BorderSizePixel = 0
     icon.LayoutOrder = 0
     icon.Parent = item
-    local iconCorner = Instance.new("UICorner")
-    iconCorner.CornerRadius = UDim.new(1, 0)
-    iconCorner.Parent = icon
+    local iconCorner = Instance.new("UICorner"); iconCorner.CornerRadius = UDim.new(1, 0); iconCorner.Parent = icon
 
     local iconLabel = Instance.new("TextLabel")
     iconLabel.Size = UDim2.new(1, 0, 1, 0)
@@ -161,18 +151,16 @@ local function makeHudItem(order, iconColor, textColor, initText)
     text.TextXAlignment = Enum.TextXAlignment.Left
     text.LayoutOrder = 1
     text.Parent = item
-
     return item, icon, iconLabel, text
 end
 
-local _, fpsIcon, fpsIconLbl, hudFPS = makeHudItem(1, Color3.fromRGB(120, 90, 255), Color3.fromRGB(235, 235, 245), "0 FPS")
+local _, _, fpsIconLbl, hudFPS = makeHudItem(1, Color3.fromRGB(120, 90, 255), Color3.fromRGB(235, 235, 245), "0 FPS")
 fpsIconLbl.Text = "F"
-local _, pingIcon, pingIconLbl, hudPing = makeHudItem(2, Color3.fromRGB(255, 90, 120), Color3.fromRGB(235, 235, 245), "0 ms")
+local _, _, pingIconLbl, hudPing = makeHudItem(2, Color3.fromRGB(255, 90, 120), Color3.fromRGB(235, 235, 245), "0 ms")
 pingIconLbl.Text = "P"
-local _, timeIcon, timeIconLbl, hudClock = makeHudItem(3, Color3.fromRGB(255, 150, 80), Color3.fromRGB(235, 235, 245), "00:00:00")
+local _, _, timeIconLbl, hudClock = makeHudItem(3, Color3.fromRGB(255, 150, 80), Color3.fromRGB(235, 235, 245), "00:00:00")
 timeIconLbl.Text = "T"
 
--- ===== TPS PILL =====
 local tpsPill = Instance.new("Frame")
 tpsPill.Name = "TpsPill"
 tpsPill.Size = UDim2.new(0, 100, 0, 26)
@@ -182,14 +170,8 @@ tpsPill.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
 tpsPill.BackgroundTransparency = 0.25
 tpsPill.BorderSizePixel = 0
 tpsPill.Parent = hudGui
-local tpsCorner = Instance.new("UICorner")
-tpsCorner.CornerRadius = UDim.new(0, 13)
-tpsCorner.Parent = tpsPill
-local tpsStroke = Instance.new("UIStroke")
-tpsStroke.Color = Color3.fromRGB(60, 60, 70)
-tpsStroke.Thickness = 1
-tpsStroke.Transparency = 0.4
-tpsStroke.Parent = tpsPill
+local tpsCorner = Instance.new("UICorner"); tpsCorner.CornerRadius = UDim.new(0, 13); tpsCorner.Parent = tpsPill
+local tpsStroke = Instance.new("UIStroke"); tpsStroke.Color = Color3.fromRGB(60, 60, 70); tpsStroke.Thickness = 1; tpsStroke.Transparency = 0.4; tpsStroke.Parent = tpsPill
 
 local tpsIcon = Instance.new("Frame")
 tpsIcon.Size = UDim2.new(0, 16, 0, 16)
@@ -198,9 +180,7 @@ tpsIcon.BackgroundColor3 = Color3.fromRGB(120, 90, 255)
 tpsIcon.BackgroundTransparency = 0.15
 tpsIcon.BorderSizePixel = 0
 tpsIcon.Parent = tpsPill
-local tpsIconCorner = Instance.new("UICorner")
-tpsIconCorner.CornerRadius = UDim.new(1, 0)
-tpsIconCorner.Parent = tpsIcon
+local tpsIconCorner = Instance.new("UICorner"); tpsIconCorner.CornerRadius = UDim.new(1, 0); tpsIconCorner.Parent = tpsIcon
 local tpsIconLbl = Instance.new("TextLabel")
 tpsIconLbl.Size = UDim2.new(1, 0, 1, 0)
 tpsIconLbl.BackgroundTransparency = 1
@@ -225,7 +205,7 @@ local hudFpsCount, hudFpsTimer = 0, tick()
 local hudPingVal = 0
 local hudStartTime = tick()
 
--- ===== HUD КЛИКАБЕЛЬНЫЙ + ПРИНУДИТЕЛЬНАЯ ФИКСАЦИЯ ПО ЦЕНТРУ =====
+-- ===== HUD CLICK + LOCK =====
 local rapyWindow = nil
 local function findRapyWindow()
     for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
@@ -240,12 +220,8 @@ local function findRapyWindow()
 end
 
 local function toggleRapyWindow()
-    if not rapyWindow or not rapyWindow.Parent then
-        rapyWindow = findRapyWindow()
-    end
-    if rapyWindow then
-        rapyWindow.Enabled = not rapyWindow.Enabled
-    end
+    if not rapyWindow or not rapyWindow.Parent then rapyWindow = findRapyWindow() end
+    if rapyWindow then rapyWindow.Enabled = not rapyWindow.Enabled end
 end
 
 local function makeHudClickable(frame)
@@ -258,24 +234,19 @@ local function makeHudClickable(frame)
     btn.Text = ""
     btn.ZIndex = 10
     btn.Parent = frame
-    btn.MouseButton1Click:Connect(function()
-        toggleRapyWindow()
-    end)
+    btn.MouseButton1Click:Connect(toggleRapyWindow)
 end
 
-task.spawn(function()
-    task.wait(1)
-    makeHudClickable(pill)
-    makeHudClickable(tpsPill)
-end)
-
--- ПРИНУДИТЕЛЬНО держим HUD по центру и скрываем кнопку "Show Rayfield"
 local function enforceHud()
     pcall(function()
-        pill.Position = UDim2.new(0.5, 0, 0, 8)
-        pill.AnchorPoint = Vector2.new(0.5, 0)
-        tpsPill.Position = UDim2.new(0.5, 0, 0, 46)
-        tpsPill.AnchorPoint = Vector2.new(0.5, 0)
+        if pill then
+            pill.Position = UDim2.new(0.5, 0, 0, 8)
+            pill.AnchorPoint = Vector2.new(0.5, 0)
+        end
+        if tpsPill then
+            tpsPill.Position = UDim2.new(0.5, 0, 0, 46)
+            tpsPill.AnchorPoint = Vector2.new(0.5, 0)
+        end
     end)
     for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
         if c then
@@ -293,89 +264,61 @@ local function enforceHud()
     end
 end
 
--- ===== SKELETON BONES =====
+task.spawn(function()
+    task.wait(1)
+    makeHudClickable(pill)
+    makeHudClickable(tpsPill)
+end)
+
+-- ===== SKELETON =====
 local skelBones = {
     {"Head", "UpperTorso"}, {"UpperTorso", "LowerTorso"},
-    {"UpperTorso", "LeftUpperArm"}, {"LeftUpperArm", "LeftLowerArm"},
-    {"LeftLowerArm", "LeftHand"},
-    {"UpperTorso", "RightUpperArm"}, {"RightUpperArm", "RightLowerArm"},
-    {"RightLowerArm", "RightHand"},
-    {"LowerTorso", "LeftUpperLeg"}, {"LeftUpperLeg", "LeftLowerLeg"},
-    {"LeftLowerLeg", "LeftFoot"},
-    {"LowerTorso", "RightUpperLeg"}, {"RightUpperLeg", "RightLowerLeg"},
-    {"RightLowerLeg", "RightFoot"},
+    {"UpperTorso", "LeftUpperArm"}, {"LeftUpperArm", "LeftLowerArm"}, {"LeftLowerArm", "LeftHand"},
+    {"UpperTorso", "RightUpperArm"}, {"RightUpperArm", "RightLowerArm"}, {"RightLowerArm", "RightHand"},
+    {"LowerTorso", "LeftUpperLeg"}, {"LeftUpperLeg", "LeftLowerLeg"}, {"LeftLowerLeg", "LeftFoot"},
+    {"LowerTorso", "RightUpperLeg"}, {"RightUpperLeg", "RightLowerLeg"}, {"RightLowerLeg", "RightFoot"},
 }
 local function mkSkel(p)
     if p == LP then return end
     local t = {}
     for i = 1, #skelBones do
-        local l = Drawing.new("Line")
-        l.Thickness = 1.5
-        l.Color = Color3.fromRGB(0, 255, 255)
-        l.Visible = false
-        t[i] = l
+        local l = Drawing.new("Line"); l.Thickness = 1.5; l.Color = Color3.fromRGB(0, 255, 255); l.Visible = false; t[i] = l
     end
     skelLines[p] = t
 end
 local function rmSkel(p)
-    if skelLines[p] then
-        for _, l in ipairs(skelLines[p]) do pcall(function() l:Remove() end) end
-        skelLines[p] = nil
-    end
+    if skelLines[p] then for _, l in ipairs(skelLines[p]) do pcall(function() l:Remove() end) end; skelLines[p] = nil end
 end
 local function renderSkeleton()
-    if not S.Skeleton then
-        for p, lines in pairs(skelLines) do
-            for _, l in ipairs(lines) do l.Visible = false end
-        end
-        return
-    end
+    if not S.Skeleton then for _, lines in pairs(skelLines) do for _, l in ipairs(lines) do l.Visible = false end end; return end
     local cam = workspace.CurrentCamera
     for p, lines in pairs(skelLines) do
         local ch = p.Character
         if ch then
             local parts = {}
             for _, b in ipairs(skelBones) do
-                local a = ch:FindFirstChild(b[1])
-                local c = ch:FindFirstChild(b[2])
-                if a and c and a:IsA("BasePart") and c:IsA("BasePart") then
-                    parts[b] = {a.Position, c.Position}
-                end
+                local a, c = ch:FindFirstChild(b[1]), ch:FindFirstChild(b[2])
+                if a and c and a:IsA("BasePart") and c:IsA("BasePart") then parts[b] = {a.Position, c.Position} end
             end
             for i, b in ipairs(skelBones) do
-                local l = lines[i]
-                local seg = parts[b]
+                local l, seg = lines[i], parts[b]
                 if seg then
                     local ap, aOn = cam:WorldToViewportPoint(seg[1])
                     local cp, cOn = cam:WorldToViewportPoint(seg[2])
-                    if aOn and cOn then
-                        l.From = Vector2.new(ap.X, ap.Y)
-                        l.To = Vector2.new(cp.X, cp.Y)
-                        l.Visible = true
-                    else
-                        l.Visible = false
-                    end
-                else
-                    l.Visible = false
-                end
+                    if aOn and cOn then l.From = Vector2.new(ap.X, ap.Y); l.To = Vector2.new(cp.X, cp.Y); l.Visible = true else l.Visible = false end
+                else l.Visible = false end
             end
-        else
-            for _, l in ipairs(lines) do l.Visible = false end
-        end
+        else for _, l in ipairs(lines) do l.Visible = false end end
     end
 end
 
--- ===== CLICK / INPUT UTILS =====
+-- ===== CLICK UTILS =====
 local function realClick(btn)
     if not btn or not btn.Parent then return false end
-    local pos = btn.AbsolutePosition
-    local size = btn.AbsoluteSize
-    local x = pos.X + size.X / 2
-    local y = pos.Y + size.Y / 2
+    local pos, size = btn.AbsolutePosition, btn.AbsoluteSize
+    local x, y = pos.X + size.X / 2, pos.Y + size.Y / 2
     local ok = pcall(function()
-        VIM:SendMouseButtonEvent(x, y, 0, true, game, 0)
-        task.wait(0.05)
-        VIM:SendMouseButtonEvent(x, y, 0, false, game, 0)
+        VIM:SendMouseButtonEvent(x, y, 0, true, game, 0); task.wait(0.05); VIM:SendMouseButtonEvent(x, y, 0, false, game, 0)
     end)
     return ok
 end
@@ -383,11 +326,8 @@ end
 local function setTextBox(box, text)
     if not box then return false end
     local ok = pcall(function() box.Text = tostring(text) end)
-    realClick(box)
-    task.wait(0.1)
-    if firesignal then
-        pcall(function() firesignal(box.FocusLost, true) end)
-    end
+    realClick(box); task.wait(0.1)
+    if firesignal then pcall(function() firesignal(box.FocusLost, true) end) end
     task.wait(0.1)
     return ok
 end
@@ -413,16 +353,11 @@ local function clickButton(btn)
             end
         end
     end
-    if firesignal then
-        for _, sigName in ipairs({"MouseButton1Click", "Activated", "MouseButton1Down"}) do
-            local sig = btn[sigName]
-            if sig then pcall(function() firesignal(sig) end); return true end
-        end
-    end
+    if firesignal then for _, sigName in ipairs({"MouseButton1Click", "Activated", "MouseButton1Down"}) do local sig = btn[sigName]; if sig then pcall(function() firesignal(sig) end); return true end end end
     return pcall(function() btn.MouseButton1Click:Fire() end)
 end
 
--- ===== PINE TREE GUI =====
+-- ===== PINE =====
 local pineGui = nil
 local function findPineGui()
     if pineGui and pineGui.Parent then return pineGui end
@@ -433,15 +368,11 @@ local function findPineGui()
                     for _, d in ipairs(g:GetDescendants()) do
                         if d:IsA("TextButton") or d:IsA("TextLabel") then
                             local ok, txt = pcall(function() return d.Text end)
-                            if ok and type(txt)=="string" and txt:lower():find("buy pine trees") then
-                                pineGui = g; return g
-                            end
+                            if ok and type(txt)=="string" and txt:lower():find("buy pine trees") then pineGui = g; return g end
                         end
                     end
                     local n = g.Name:lower()
-                    if n == "pine tree" or n:find("pine") or n:find("tree") or n:find("guard") then
-                        pineGui = g; return g
-                    end
+                    if n == "pine tree" or n:find("pine") or n:find("tree") or n:find("guard") then pineGui = g; return g end
                 end
             end
         end
@@ -462,28 +393,17 @@ local function hidePineWindowOnly(gui)
             local isParent = false
             if closeBtn then
                 local p = closeBtn.Parent
-                while p and p ~= gui do
-                    if p == d then isParent = true; break end
-                    p = p.Parent
-                end
+                while p and p ~= gui do if p == d then isParent = true; break end; p = p.Parent end
             end
             if not isParent then pcall(function() d.Visible = false end) end
         end
     end
 end
-
-local function showPineWindow(gui)
-    if not gui then return end
-    gui.Enabled = true
-    for _, d in ipairs(gui:GetDescendants()) do pcall(function() d.Visible = true end) end
-end
-
+local function showPineWindow(gui) if not gui then return end; gui.Enabled = true; for _, d in ipairs(gui:GetDescendants()) do pcall(function() d.Visible = true end) end end
 local function makePineDraggable(gui)
     if not gui then return end
     local btn = nil
-    for _, d in ipairs(gui:GetDescendants()) do
-        if d:IsA("ImageButton") or d:IsA("TextButton") then btn = d; break end
-    end
+    for _, d in ipairs(gui:GetDescendants()) do if d:IsA("ImageButton") or d:IsA("TextButton") then btn = d; break end end
     if not btn then return end
     btn.Active = true
     local dragging, dragInput, dragStart, startPos = false, nil, nil, nil
@@ -493,15 +413,8 @@ local function makePineDraggable(gui)
             input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
         end
     end)
-    btn.InputChanged:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then dragInput = input end
-    end)
-    U.InputChanged:Connect(function(input)
-        if input == dragInput and dragging then
-            local delta = input.Position - dragStart
-            btn.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-        end
-    end)
+    btn.InputChanged:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then dragInput = input end end)
+    U.InputChanged:Connect(function(input) if input == dragInput and dragging then local delta = input.Position - dragStart; btn.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y) end end)
 end
 
 pcall(function()
@@ -518,16 +431,13 @@ end)
 if getgenv().RapyAutoRun == nil then getgenv().RapyAutoRun = true end
 S.AutoRun = getgenv().RapyAutoRun
 local AUTO_CODE = [[loadstring(game:HttpGet("https://raw.githubusercontent.com/rapy-code/rapy-babft/main/Script.lua"))()]]
-
 local function setAuto(v)
     getgenv().RapyAutoRun = v; S.AutoRun = v
     pcall(function()
         if v then
-            if queue_on_teleport then queue_on_teleport(AUTO_CODE)
-            elseif syn and syn.queue_on_teleport then syn.queue_on_teleport(AUTO_CODE) end
+            if queue_on_teleport then queue_on_teleport(AUTO_CODE) elseif syn and syn.queue_on_teleport then syn.queue_on_teleport(AUTO_CODE) end
         else
-            if queue_on_teleport then queue_on_teleport("")
-            elseif syn and syn.queue_on_teleport then syn.queue_on_teleport("") end
+            if queue_on_teleport then queue_on_teleport("") elseif syn and syn.queue_on_teleport then syn.queue_on_teleport("") end
         end
     end)
 end
@@ -535,7 +445,6 @@ setAuto(S.AutoRun)
 
 local function HRP() local c = LP.Character; return c and c:FindFirstChild("HumanoidRootPart") end
 local function HUM() local c = LP.Character; return c and c:FindFirstChildOfClass("Humanoid") end
-
 local function isOurs(n) return n and (n=="RapyScript" or n=="Rayfield" or n:find("Rapy")~=nil or n:find("Rayfield")~=nil) end
 
 local function findShop()
@@ -586,14 +495,10 @@ local function unload()
     C = {}
     for _, list in pairs({espO, chD, btD}) do for _, d in pairs(list) do for _, o in pairs(d) do pcall(function() o:Remove() end) end end end
     espO, chD, btD = {}, {}, {}
-    for p, lines in pairs(skelLines) do
-        for _, l in ipairs(lines) do pcall(function() l:Remove() end) end
-    end
+    for p, lines in pairs(skelLines) do for _, l in ipairs(lines) do pcall(function() l:Remove() end) end end
     skelLines = {}
     pcall(function() if hudGui then hudGui:Destroy() end end)
-    for _, o in ipairs(CG:GetChildren()) do
-        if o.Name~="Rayfield" and o.Name~="RapyScript" and isOurs(o.Name) then pcall(function() o:Destroy() end) end
-    end
+    for _, o in ipairs(CG:GetChildren()) do if o.Name~="Rayfield" and o.Name~="RapyScript" and isOurs(o.Name) then pcall(function() o:Destroy() end) end end
     if S.XRay then for _, d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") and not (LP.Character and d:IsDescendantOf(LP.Character)) then pcall(function() d.LocalTransparencyModifier=0 end) end end end
     if wwPart then pcall(function() wwPart:Destroy() end) end
     if bBV then pcall(function() bBV:Destroy() end) end
@@ -632,14 +537,7 @@ local function readGold()
     if f then return f end
     pcall(function()
         local ls = LP:FindFirstChild("leaderstats")
-        if ls then
-            for _, v in ipairs(ls:GetChildren()) do
-                if v:IsA("IntValue") or v:IsA("NumberValue") then
-                    local nl = v.Name:lower()
-                    if nl:find("gold") or nl:find("coin") or nl:find("money") or nl:find("wood") then f=math.floor(v.Value); return end
-                end
-            end
-        end
+        if ls then for _, v in ipairs(ls:GetChildren()) do if v:IsA("IntValue") or v:IsA("NumberValue") then local nl = v.Name:lower(); if nl:find("gold") or nl:find("coin") or nl:find("money") or nl:find("wood") then f=math.floor(v.Value); return end end end end
     end)
     return f or S.Gold
 end
@@ -647,46 +545,36 @@ local function refGold() local g = readGold(); if g then S.Gold = g end end
 
 local W = RS:CreateWindow({ Name = "RapyScript", LoadingTitle = "RapyScript", LoadingSubtitle = "v"..V.." | TG: @mctirs_fnaf", KeySystem = false })
 
--- 1. FARM (AFK)
+-- 1. FARM
 local FT = W:CreateTab("Фарм", 4483362458)
 local fSt, fCnt = FT:CreateLabel("Статус: выкл"), FT:CreateLabel("Забегов: 0")
 
 local function afkMoveTo(targetCFrame, setGravity)
-    local char = LP.Character
-    local root = char and char:FindFirstChild("HumanoidRootPart")
-    if not root then return end
+    local char = LP.Character; local root = char and char:FindFirstChild("HumanoidRootPart"); if not root then return end
     local distance = (root.Position - targetCFrame.Position).Magnitude
     local duration = distance / afkSpeed
     if afkTween then afkTween:Cancel() end
     afkTween = T:Create(root, TweenInfo.new(duration, Enum.EasingStyle.Linear), {CFrame = targetCFrame})
     afkTween:Play()
-    local reached = false
-    afkTween.Completed:Connect(function() reached = true end)
+    local reached = false; afkTween.Completed:Connect(function() reached = true end)
     if setGravity then workspace.Gravity = afkGravityNormal else workspace.Gravity = 0 end
-    while not reached and afkRunning and not UNLOADED do
-        R.Heartbeat:Wait()
-    end
+    while not reached and afkRunning and not UNLOADED do R.Heartbeat:Wait() end
 end
 
 local function afkLoop()
     while afkRunning and not UNLOADED do
         local char = LP.Character or LP.CharacterAdded:Wait()
-        local root = char:WaitForChild("HumanoidRootPart", 5)
-        if not root then break end
+        local root = char:WaitForChild("HumanoidRootPart", 5); if not root then break end
         for i, cf in ipairs(afkDestinations) do
             if not afkRunning or UNLOADED then return end
             afkMoveTo(cf, i == #afkDestinations)
         end
-        if afkRunning and not UNLOADED then
-            LP.CharacterAdded:Wait()
-            task.wait(1)
-        end
+        if afkRunning and not UNLOADED then LP.CharacterAdded:Wait(); task.wait(1) end
     end
 end
 
 local function afkSetState(v)
-    S.Farm = v
-    afkRunning = v
+    S.Farm = v; afkRunning = v
     if v then
         if afkThread then task.cancel(afkThread) end
         fSt:Set("AFK фарм работает...")
@@ -699,9 +587,7 @@ local function afkSetState(v)
     end
 end
 
-UI.Farm = FT:CreateToggle({Name="Автофарм (AFK)", CurrentValue=false, Callback=function(v)
-    afkSetState(v)
-end})
+UI.Farm = FT:CreateToggle({Name="Автофарм (AFK)", CurrentValue=false, Callback=function(v) afkSetState(v) end})
 FT:CreateSlider({Name="Задержка стадий", Range={0.1,1}, Increment=0.05, Suffix="с", CurrentValue=0.25, Callback=function(v) S.StageDelay=v end})
 FT:CreateSlider({Name="Задержка сундука", Range={0.5,3}, Increment=0.1, Suffix="с", CurrentValue=1, Callback=function(v) S.ChestDelay=v end})
 FT:CreateSlider({Name="Ожидание смерти", Range={1,5}, Increment=0.5, Suffix="с", CurrentValue=2, Callback=function(v) S.WaitDeath=v end})
@@ -778,10 +664,7 @@ task.spawn(function()
     while not UNLOADED do
         task.wait(10)
         if afkRunning and not UNLOADED then
-            pcall(function()
-                VIM:SendKeyEvent(true, Enum.KeyCode.K, false, game)
-                VIM:SendKeyEvent(false, Enum.KeyCode.K, false, game)
-            end)
+            pcall(function() VIM:SendKeyEvent(true, Enum.KeyCode.K, false, game); VIM:SendKeyEvent(false, Enum.KeyCode.K, false, game) end)
         end
     end
 end)
@@ -789,10 +672,7 @@ end)
 trk(LP.CharacterAdded:Connect(function()
     if afkRunning and not UNLOADED then
         task.wait(1)
-        if afkRunning and afkThread then
-            pcall(function() task.cancel(afkThread) end)
-            afkThread = task.spawn(afkLoop)
-        end
+        if afkRunning and afkThread then pcall(function() task.cancel(afkThread) end); afkThread = task.spawn(afkLoop) end
     end
 end))
 
@@ -812,8 +692,7 @@ end
 task.spawn(function() while not UNLOADED do task.wait(0.4); refGold(); updShop() end end)
 
 local function refreshShopRefs()
-    shopGui = findShop()
-    if not shopGui then return false end
+    shopGui = findShop(); if not shopGui then return false end
     shopBox, shopBtn = nil, nil
     for _, d in ipairs(shopGui:GetDescendants()) do
         if d:IsA("TextBox") and not shopBox then shopBox = d
@@ -829,11 +708,8 @@ local function buyViaRemote(qty)
     local ev = workspace:FindFirstChild("ItemBoughtFromShop")
     if not ev then return false end
     pcall(function()
-        if ev:IsA("RemoteEvent") then
-            ev:FireServer("PineTree", qty)
-        elseif ev:IsA("RemoteFunction") then
-            ev:InvokeServer("PineTree", qty)
-        end
+        if ev:IsA("RemoteEvent") then ev:FireServer("PineTree", qty)
+        elseif ev:IsA("RemoteFunction") then ev:InvokeServer("PineTree", qty) end
     end)
     return true
 end
@@ -844,33 +720,22 @@ ST:CreateButton({Name="Купить ёлки", Callback=function()
     local need = S.Qty * PRICE
     if S.Gold>0 and S.Gold<need then RS:Notify({Title="RapyScript", Content=string.format("НЕ хватает ❌ (%d/%d)", S.Gold, need), Duration=4}); return end
     if not refreshShopRefs() then
-        if buyViaRemote(S.Qty) then
-            RS:Notify({Title="RapyScript", Content=string.format("Куплено через Remote: %d × %d = %d %s", S.Qty, PRICE, need, G), Duration=3})
-            return
-        end
-        RS:Notify({Title="RapyScript", Content="Магазин не готов (ни GUI, ни Remote)", Duration=3})
-        return
+        if buyViaRemote(S.Qty) then RS:Notify({Title="RapyScript", Content=string.format("Куплено через Remote: %d × %d = %d %s", S.Qty, PRICE, need, G), Duration=3}); return end
+        RS:Notify({Title="RapyScript", Content="Магазин не готов", Duration=3}); return
     end
-    setTextBox(shopBox, S.Qty)
-    task.wait(0.15)
-    clickButton(shopBtn)
-    task.wait(0.2)
+    setTextBox(shopBox, S.Qty); task.wait(0.15); clickButton(shopBtn); task.wait(0.2)
     RS:Notify({Title="RapyScript", Content=string.format("Куплено %d × %d = %d %s", S.Qty, PRICE, need, G), Duration=3})
 end})
 ST:CreateButton({Name="Тест: инфо о магазине", Callback=function()
-    if not shopBtn then RS:Notify({Title="RapyScript", Content="shopBtn=nil (магазин не найден)", Duration=3}); return end
+    if not shopBtn then RS:Notify({Title="RapyScript", Content="shopBtn=nil", Duration=3}); return end
     local n = 0
     if getconnections then local ok, cs = pcall(getconnections, shopBtn.MouseButton1Click); if ok and cs then n = #cs end end
-    local rem = workspace:FindFirstChild("ItemBoughtFromShop")
-    RS:Notify({Title="RapyScript", Content="Кнопка: "..tostring(shopBtn.Text).." | Click-conns: "..n.." | Remote: "..tostring(rem~=nil), Duration=4})
+    RS:Notify({Title="RapyScript", Content="Кнопка: "..tostring(shopBtn.Text).." | Click-conns: "..n, Duration=4})
 end})
 ST:CreateButton({Name="Купить через Remote (ItemBoughtFromShop)", Callback=function()
     if qtyIn and qtyIn.Text then local n=tonumber(qtyIn.Text); if n and n>=1 then S.Qty=math.floor(n) end end
-    if buyViaRemote(S.Qty) then
-        RS:Notify({Title="RapyScript", Content="Remote вызван: PineTree × "..S.Qty, Duration=3})
-    else
-        RS:Notify({Title="RapyScript", Content="Remote ItemBoughtFromShop не найден", Duration=3})
-    end
+    if buyViaRemote(S.Qty) then RS:Notify({Title="RapyScript", Content="Remote вызван: PineTree × "..S.Qty, Duration=3})
+    else RS:Notify({Title="RapyScript", Content="Remote не найден", Duration=3}) end
 end})
 ST:CreateDivider(); ST:CreateSection("Авто-покупка предметов")
 ST:CreateToggle({Name="Авто-покупка вкл", CurrentValue=false, Callback=function(v) S.AutoBuy=v end})
@@ -884,7 +749,7 @@ MT:CreateButton({Name="Запустить окно Fly V4", Callback=function() 
 UI.Speed = MT:CreateToggle({Name="Speed", CurrentValue=false, Callback=function(v) S.Speed=v; if not v then local h=HUM(); if h then h.WalkSpeed=16 end end end})
 MT:CreateSlider({Name="Скорость ходьбы", Range={16,300}, Increment=4, CurrentValue=16, Callback=function(v) S.WalkSpeed=v end})
 MT:CreateToggle({Name="Noclip", CurrentValue=false, Callback=function(v) S.NoClip=v end})
-MT:CreateToggle({Name="Бесконечный прыжок (дабл-джамп)", CurrentValue=false, Callback=function(v) S.InfJump=v end})
+MT:CreateToggle({Name="Бесконечный прыжок", CurrentValue=false, Callback=function(v) S.InfJump=v end})
 MT:CreateToggle({Name="Anti-Fling / Anti-Ragdoll", CurrentValue=true, Callback=function(v) S.AntiFling=v end})
 MT:CreateToggle({Name="Walk on Water", CurrentValue=false, Callback=function(v) S.WalkWater=v end})
 MT:CreateDivider(); MT:CreateSection("Лодка")
@@ -936,24 +801,6 @@ local function sHop()
 end
 TT:CreateButton({Name="Server Hop (BABFT)", Callback=sHop})
 TT:CreateButton({Name="Rejoin сейчас", Callback=function() pcall(function() TP:Teleport(537413528, LP) end) end})
-TT:CreateButton({Name="Spider: запустить фарм", Callback=function()
-    task.spawn(function()
-        if game.PlaceId~=1930665568 then TP:Teleport(1930665568, LP); return end
-        local ch=LP.Character; if not ch or not ch:FindFirstChild("HumanoidRootPart") then return end
-        local h=ch.HumanoidRootPart
-        local t1=T:Create(h, TweenInfo.new(5), {CFrame=CFrame.new(631,26,-46)})
-        local t2=T:Create(h, TweenInfo.new(5), {CFrame=CFrame.new(484,68,270)})
-        task.wait(2); t1:Play(); t1.Completed:Wait(); task.wait(3)
-        pcall(function() LP.Character.SpiderBaby.Head.PickUpScript.ThrowRE:FireServer() end)
-        task.wait(3); t2:Play(); t2.Completed:Wait()
-        while not UNLOADED do
-            h.CFrame=CFrame.new(484,68,270); task.wait(3)
-            for _,v in pairs(workspace:GetChildren()) do if v.Name=="Rock" then pcall(function() firetouchinterest(h,v,0); task.wait(); firetouchinterest(h,v,1) end) end end
-            if workspace:FindFirstChild("Hook") then pcall(function() workspace.NukeToTheFaceRE:FireServer() end) end
-            if LP.PlayerGui:FindFirstChild("ItemGained") and LP.PlayerGui.ItemGained.Frame.Visible then task.wait(3); TP:Teleport(1930665568, LP); break end
-        end
-    end)
-end})
 TT:CreateButton({Name="Golden Chest", Callback=function()
     local nm=workspace:FindFirstChild("BoatStages") and workspace.BoatStages:FindFirstChild("NormalStages")
     local es=nm and nm:FindFirstChild("TheEnd"); local gc=es and es:FindFirstChild("GoldenChest"); local tr=gc and gc:FindFirstChild("Trigger")
@@ -963,48 +810,22 @@ local function tpName(l, ns) for _,d in ipairs(workspace:GetDescendants()) do if
 TT:CreateButton({Name="Waterfall", Callback=function() tpName("Waterfall",{"waterfall","secret","hidden"}) end})
 TT:CreateButton({Name="Crystal Cave", Callback=function() tpName("Crystal Cave",{"crystal","cave","portal"}) end})
 
--- 4.5 BUILDING (SoPeRa AutoB)
+-- 4.5 BUILDING
 local BDT = W:CreateTab("Стройка", 4483362458)
 local SOPERA_URL = "https://raw.githubusercontent.com/Pedrinosop/Babft/refs/heads/main/AutoB"
 local soperaLoaded = false
-
 local function unloadSoPeRa()
-    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
-        if c then
-            local g = c:FindFirstChild("SPRB_Loader")
-            if g then pcall(function() g:Destroy() end) end
-        end
-    end
+    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do if c then local g = c:FindFirstChild("SPRB_Loader"); if g then pcall(function() g:Destroy() end) end end end
     soperaLoaded = false
 end
-
-local function loadSoPeRa()
-    unloadSoPeRa()
-    pcall(function()
-        loadstring(game:HttpGet(SOPERA_URL))()
-        soperaLoaded = true
-    end)
-end
-
-task.spawn(function()
-    task.wait(1)
-    unloadSoPeRa()
-end)
-
-BDT:CreateLabel("SoPeRa AutoB — автобилд (V6.0 BETA / V5 STABLE)")
-BDT:CreateButton({Name="Запустить SoPeRa", Callback=function()
-    loadSoPeRa()
-    RS:Notify({Title="RapyScript", Content="SoPeRa AutoB запущен", Duration=2})
-end})
-BDT:CreateButton({Name="Остановить SoPeRa", Callback=function()
-    unloadSoPeRa()
-    RS:Notify({Title="RapyScript", Content="SoPeRa AutoB остановлен", Duration=2})
-end})
+local function loadSoPeRa() unloadSoPeRa(); pcall(function() loadstring(game:HttpGet(SOPERA_URL))(); soperaLoaded = true end) end
+task.spawn(function() task.wait(1); unloadSoPeRa() end)
+BDT:CreateLabel("SoPeRa AutoB — автобилд")
+BDT:CreateButton({Name="Запустить SoPeRa", Callback=function() loadSoPeRa(); RS:Notify({Title="RapyScript", Content="SoPeRa запущен", Duration=2}) end})
+BDT:CreateButton({Name="Остановить SoPeRa", Callback=function() unloadSoPeRa(); RS:Notify({Title="RapyScript", Content="SoPeRa остановлен", Duration=2}) end})
 BDT:CreateButton({Name="Статус SoPeRa", Callback=function()
     local ok = false
-    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do
-        if c and c:FindFirstChild("SPRB_Loader") then ok = true; break end
-    end
+    for _, c in ipairs({CG, LP:FindFirstChild("PlayerGui")}) do if c and c:FindFirstChild("SPRB_Loader") then ok = true; break end end
     RS:Notify({Title="RapyScript", Content = ok and "SoPeRa: загружен ✅" or "SoPeRa: не загружен ❌", Duration=3})
 end})
 
@@ -1019,7 +840,7 @@ PT:CreateButton({Name="Телепорт к игроку", Callback=function()
     local h, th = HRP(), selP.Character:FindFirstChild("HumanoidRootPart")
     if h and th then h.CFrame=th.CFrame+Vector3.new(0,5,0) end
 end})
-PT:CreateButton({Name="Телепорт ко всем по очереди", Callback=function()
+PT:CreateButton({Name="Телепорт ко всем", Callback=function()
     task.spawn(function()
         for _,p in ipairs(P:GetPlayers()) do
             if p~=LP and p.Character then local h, th = HRP(), p.Character:FindFirstChild("HumanoidRootPart"); if h and th then h.CFrame=th.CFrame+Vector3.new(0,5,0); task.wait(0.4) end end
@@ -1124,25 +945,17 @@ FK:CreateButton({Name="Фейк-бан (5с)", Callback=function() fScreen("🚫
 local GT = W:CreateTab("Голда", 4483362458)
 local function fGold(a, nick)
     local target = nick and P:FindFirstChild(nick) or LP
-    if not target then RS:Notify({Title="RapyScript", Content="Игрок не найден: "..tostring(nick), Duration=3}); return end
+    if not target then RS:Notify({Title="RapyScript", Content="Игрок не найден", Duration=3}); return end
     local data = target:FindFirstChild("data") or target:FindFirstChild("Data") or target:FindFirstChild("stats") or target:FindFirstChild("Stats")
-    if not data then RS:Notify({Title="RapyScript", Content="У "..target.Name.." нет data", Duration=3}); return end
+    if not data then RS:Notify({Title="RapyScript", Content="Нет data", Duration=3}); return end
     local gv = data:FindFirstChild("gold") or data:FindFirstChild("Gold")
-    if not gv then RS:Notify({Title="RapyScript", Content="У "..target.Name.." нет gold", Duration=3}); return end
-    pcall(function() gv.Value = a end)
-    S.Gold = a
+    if not gv then RS:Notify({Title="RapyScript", Content="Нет gold", Duration=3}); return end
+    pcall(function() gv.Value = a end); S.Gold = a
     RS:Notify({Title="RapyScript", Content=("Голда %s = %d"):format(target.Name, a), Duration=3})
 end
-
-GT:CreateInput({Name="Ник игрока (пусто = ты)", PlaceholderText="nick", RemoveTextAfterFocusLost=false, Callback=function(t)
-    S.GoldNick = (t ~= "" and t or nil)
-end})
-GT:CreateInput({Name="Сколько голды выдать", PlaceholderText="999999", RemoveTextAfterFocusLost=false, Callback=function(t)
-    local n = tonumber(t); if n then S.GoldVal = math.floor(n) end
-end})
-GT:CreateButton({Name="Выдать голду", Callback=function()
-    fGold(S.GoldVal or 100000, S.GoldNick)
-end})
+GT:CreateInput({Name="Ник игрока (пусто = ты)", PlaceholderText="nick", RemoveTextAfterFocusLost=false, Callback=function(t) S.GoldNick = (t ~= "" and t or nil) end})
+GT:CreateInput({Name="Сколько голды выдать", PlaceholderText="999999", RemoveTextAfterFocusLost=false, Callback=function(t) local n = tonumber(t); if n then S.GoldVal = math.floor(n) end end})
+GT:CreateButton({Name="Выдать голду", Callback=function() fGold(S.GoldVal or 100000, S.GoldNick) end})
 GT:CreateButton({Name="Фейк +100000 G (себе)", Callback=function()
     local data = LP:FindFirstChild("data") or LP:FindFirstChild("Data") or LP:FindFirstChild("stats") or LP:FindFirstChild("Stats")
     if not data then RS:Notify({Title="RapyScript", Content="data не найден", Duration=2}); return end
@@ -1193,7 +1006,6 @@ SetT:CreateToggle({Name="Anti-Void", CurrentValue=true, Callback=function(v) S.A
 SetT:CreateToggle({Name="Автозапуск (после ТП)", CurrentValue=getgenv().RapyAutoRun, Callback=function(v) setAuto(v) end})
 SetT:CreateToggle({Name="Auto-Rejoin (при дисконнекте)", CurrentValue=false, Callback=function(v) S.AutoRejoin=v end})
 SetT:CreateButton({Name="Rejoin сейчас", Callback=function() pcall(function() TP:Teleport(537413528, LP) end) end})
-
 SetT:CreateButton({Name="Скрыть Pine Tree", Callback=function()
     local g = findPineGui()
     if g then hidePineWindowOnly(g); S.HidePine = true; getgenv().RapyHidePine = true; RS:Notify({Title="RapyScript", Content="Pine Tree скрыт", Duration=2})
@@ -1402,7 +1214,6 @@ trk(R.RenderStepped:Connect(function()
         end
         for p,d in pairs(btD) do if not seen[p] then d.Text.Visible=false; if not p.Parent then d.Text:Remove(); btD[p]=nil end end end
     else for _,d in pairs(btD) do d.Text.Visible=false end end
-    -- HUD update
     if S.HUD then
         hudGui.Enabled = true
         hudFpsCount = hudFpsCount + 1
@@ -1482,30 +1293,26 @@ task.spawn(function()
 end)
 
 -- ============================================================
--- SHOP LOAD + PINE TREE
+-- SHOP + PINE
 -- ============================================================
 task.spawn(function()
     if UNLOADED then return end
     pcall(function() loadstring(game:HttpGet('https://guardscripts.com/loader/script?id=g_09dafbcd', true))() end)
-
     task.spawn(function()
         for _ = 1, 60 do
-            task.wait(0.5)
-            if UNLOADED then break end
+            task.wait(0.5); if UNLOADED then break end
             local g = findPineGui()
             if g then
                 if S.HidePine then hidePineWindowOnly(g) else showPineWindow(g) end
                 makePineDraggable(g)
-                RS:Notify({Title="RapyScript", Content="Pine Tree: "..(S.HidePine and "окно скрыто" or "окно показано")..", иконка активна", Duration=2})
+                RS:Notify({Title="RapyScript", Content="Pine Tree: "..(S.HidePine and "скрыто" or "показано"), Duration=2})
                 break
             end
         end
     end)
-
     local startT = tick()
     while not shopGui and not UNLOADED and (tick() - startT) < 60 do
-        refreshShopRefs()
-        if not shopGui then task.wait(0.15) end
+        refreshShopRefs(); if not shopGui then task.wait(0.15) end
     end
     if not shopGui then pcall(function() stL:Set("Не загрузилось") end); return end
     if buyDD then local l = scanBuy(); if #l > 0 then pcall(function() buyDD:Refresh(l, true) end) end end
@@ -1525,4 +1332,4 @@ task.spawn(function()
     end
 end)
 
-RS:Notify({Title="RapyScript", Content="Обновление "..V.." - загружен. TG: @mctirs_fnaf", Duration=5})1qq
+RS:Notify({Title="RapyScript", Content="Обновление "..V.." - загружен. TG: @mctirs_fnaf", Duration=5})
